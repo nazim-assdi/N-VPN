@@ -1,0 +1,6 @@
+{
+  "name": "Veyl VPN",
+  "description": "Zero-logs minimalist VPN with double-encryption multi-hop tunneling, obfuscated firewall-bypass bridges, and cross-OS cryptographic configurations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

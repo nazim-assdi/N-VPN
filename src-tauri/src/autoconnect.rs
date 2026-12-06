@@ -1,6 +1,4 @@
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::io::Write;
+use std::path::Path;
 
 pub fn is_running() -> bool {
     platform::is_running()
@@ -33,6 +31,8 @@ pub fn wipe() -> Result<(), String> {
 #[cfg(target_os = "windows")]
 mod platform {
     use super::*;
+    use std::path::PathBuf;
+    use std::process::Command;
 
     const SERVICE: &str = "WireGuardTunnel$nvpn0";
 
@@ -192,6 +192,8 @@ mod platform {
 #[cfg(target_os = "linux")]
 mod platform {
     use super::*;
+    use std::io::Write;
+    use std::process::{Command, Stdio};
 
     const ROOT_SCRIPT: &str = r#"set -euo pipefail
 ACTION="$1"
@@ -256,7 +258,7 @@ Before=network-pre.target
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStartPre=/bin/bash -c '$NFT list table inet nvpn_killswitch >/dev/null 2>&1 && $NFT delete table inet nvpn_killswitch || true'
+ExecStartPre=/bin/bash -c "$NFT list table inet nvpn_killswitch >/dev/null 2>&1 && $NFT delete table inet nvpn_killswitch || true"
 ExecStart=$NFT -f /etc/nvpn/nvpn-killswitch.nft
 ExecStop=$NFT delete table inet nvpn_killswitch
 

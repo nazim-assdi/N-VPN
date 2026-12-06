@@ -43,14 +43,20 @@ final class TunnelController: ObservableObject {
         proto.includeAllNetworks = true
         proto.excludeLocalNetworks = false
         proto.excludeAPNs = false
-        proto.excludeCellularServices = false
+        #if os(iOS)
+        if #available(iOS 16.4, *) {
+            proto.excludeCellularServices = false
+        }
+        #endif
 
         loaded.localizedDescription = "N-VPN"
         loaded.protocolConfiguration = proto
         loaded.isEnabled = true
 
-        loaded.onDemandRules = nil
-        loaded.isOnDemandEnabled = false
+        let connectOnAnyNetwork = NEOnDemandRuleConnect()
+        connectOnAnyNetwork.interfaceTypeMatch = .any
+        loaded.onDemandRules = [connectOnAnyNetwork]
+        loaded.isOnDemandEnabled = true
 
         try await save(loaded)
         try await reload(loaded)

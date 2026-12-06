@@ -159,8 +159,9 @@ chmod 0644 /etc/nvpn/location.env
 
 systemctl daemon-reload
 systemctl enable --now nvpn-firewall.service
-systemctl enable --now unbound.service
 systemctl enable --now wg-quick@wg-client.service
+# Unbound binds to the tunnel address, so start it only after WireGuard assigns that address.
+systemctl enable --now unbound.service
 
 wg show wg-client >/dev/null
 nft list table inet nvpn >/dev/null

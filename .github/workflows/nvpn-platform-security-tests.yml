@@ -1,0 +1,50 @@
+name: N-VPN platform security tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src-tauri/src/autoconnect.rs"
+      - "src-tauri/src/lib.rs"
+      - "tests/platform/**"
+      - ".github/workflows/nvpn-platform-security-tests.yml"
+  pull_request:
+    paths:
+      - "src-tauri/src/autoconnect.rs"
+      - "src-tauri/src/lib.rs"
+      - "tests/platform/**"
+      - ".github/workflows/nvpn-platform-security-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nvpn-platform-security
+  cancel-in-progress: true
+
+jobs:
+  linux-network-isolation:
+    name: Linux nftables kill-switch integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install isolated-network test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nftables iproute2 python3
+      - name: Test production nftables policy in isolated network namespaces
+        run: sudo bash tests/platform/linux-killswitch-netns.sh
+
+  windows-wireguard-service:
+    name: Windows WireGuard service and leak probes
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Test WireGuard service, Auto-start and full-tunnel leak protection
+        shell: pwsh
+        run: ./tests/platform/windows-wireguard-service.ps1

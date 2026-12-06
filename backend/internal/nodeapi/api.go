@@ -272,11 +272,24 @@ func hasDefaultRoute(output []byte, exitInterface string) bool {
 
 func hasEntryFirewallGuard(output []byte, clientInterface, exitInterface string) bool {
 	text := string(output)
-	return strings.Contains(text, "chain forward") &&
-		strings.Contains(text, "iifname \""+clientInterface+"\"") &&
-		strings.Contains(text, "oifname \""+exitInterface+"\"") &&
-		strings.Contains(text, "counter") &&
-		strings.Contains(text, "drop")
+	if !strings.Contains(text, "chain forward") {
+		return false
+	}
+	allowRule := false
+	dropRule := false
+	for _, line := range strings.Split(text, "\n") {
+		if strings.Contains(line, "iifname \""+clientInterface+"\"") &&
+			strings.Contains(line, "oifname \""+exitInterface+"\"") &&
+			strings.Contains(line, "ip saddr 10.64.0.0/16") &&
+			strings.Contains(line, "accept") {
+			allowRule = true
+		}
+		if strings.Contains(line, "iifname \""+clientInterface+"\"") &&
+			strings.Contains(line, "drop") {
+			dropRule = true
+		}
+	}
+	return allowRule && dropRule
 }
 
 func hasPeerPresharedKey(output []byte, peerPublicKey string) bool {

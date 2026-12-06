@@ -7,7 +7,7 @@ Requires=wg-quick@wg-exit.service
 [Service]
 Type=simple
 EnvironmentFile=/run/nvpn/rosenpass/%i.env
-ExecStart=/usr/bin/rosenpass exchange private-key ${RP_SECRET_KEY_FILE} public-key ${RP_PUBLIC_KEY_FILE} listen ${RP_LISTEN} peer public-key ${RP_REMOTE_PUBLIC_KEY_FILE} endpoint ${RP_REMOTE_ENDPOINT} wireguard ${RP_WG_DEVICE} ${RP_WG_PEER_PUBLIC_KEY} allowed-ips ${RP_WG_ALLOWED_IPS} endpoint ${RP_WG_PEER_ENDPOINT} persistent-keepalive 25
+ExecStart=/usr/bin/rosenpass exchange private-key ${RP_SECRET_KEY_FILE} public-key ${RP_PUBLIC_KEY_FILE} listen ${RP_LISTEN} peer public-key ${RP_REMOTE_PUBLIC_KEY_FILE} endpoint ${RP_REMOTE_ENDPOINT} wireguard ${RP_WG_DEVICE} ${RP_WG_PEER_PUBLIC_KEY} allowed-ips ${RP_WG_ALLOWED_IPS} persistent-keepalive 25
 Restart=always
 RestartSec=3
 User=root

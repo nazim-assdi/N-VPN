@@ -34,47 +34,29 @@ export interface ServerFilterOptions {
   sortBy?: ServerSortOrder;
 }
 
-const BASE64_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-
-function buildDeterministicPublicKey(code: string, index: number): string {
-  let seed = code.charCodeAt(0) * 131 + code.charCodeAt(1) * 37 + index * 17;
-  let out = '';
-  for (let i = 0; i < 43; i += 1) {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    out += BASE64_CHARS[seed % BASE64_CHARS.length];
-  }
-  return `${out}=`;
-}
-
 function hydrateCountryServer(entry: RawCountryEntry, index: number): VpnServer {
   const lower = entry.code.toLowerCase();
-  const octetA = 10 + ((index * 7) % 190);
-  const octetB = 12 + ((index * 13) % 230);
-  const octetC = 18 + ((index * 19) % 220);
-  const loadPct = 9 + ((index * 11 + entry.latencyMs) % 34);
-
   return {
     id: `${lower}-01`,
     city: entry.city,
     country: entry.name,
     countryCode: entry.code,
     region: entry.region,
+    // These are directory/demo fields, not measured live server telemetry.
     latencyMs: entry.latencyMs,
-    loadPct,
-    bandwidthGbps: entry.bandwidthGbps,
-    supportsObfs: entry.supportsObfs,
-    supportsDoubleHop: entry.supportsDoubleHop,
-    supportsP2P: entry.supportsP2P,
-    ramOnly: true,
-    jurisdictionNote:
-      entry.jurisdictionNote ??
-      `RAM-only diskless relay · ${entry.supportsDoubleHop ? 'Multi-hop & obfs4 ready' : 'obfs4 DPI-bypass bridge'}`,
-    endpointHost: `${lower}-01.veyl.net`,
+    loadPct: 0,
+    bandwidthGbps: 0,
+    supportsObfs: false,
+    supportsDoubleHop: false,
+    supportsP2P: false,
+    ramOnly: false,
+    jurisdictionNote: 'Sample directory entry — no live VPN endpoint or verified infrastructure',
+    endpointHost: `${lower}-01.example.invalid`,
     wgPort: 51820,
     obfsPort: 443,
     virtualSubnet: `10.64.${(index % 250) + 1}.${((index * 3) % 240) + 2}/32`,
-    exitIpMask: `185.${octetA}.${octetB}.${octetC}`,
-    publicKey: buildDeterministicPublicKey(entry.code, index),
+    exitIpMask: 'Not provisioned',
+    publicKey: '',
   };
 }
 

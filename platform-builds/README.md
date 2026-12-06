@@ -1,42 +1,25 @@
-# N-VPN cross-platform builds
+# N-VPN platform builds
 
-## Outputs
+The CI workflow produces only these packages:
 
-The repository now builds the following platform packages through GitHub Actions:
-
-| Platform | Build artifact |
+| Platform | Package |
 |---|---|
-| Windows 10/11 x64 | NSIS setup .exe and MSI |
-| macOS Apple Silicon + Intel | Universal .dmg |
-| Linux x64 | AppImage and Debian .deb |
-| Android | Native WireGuard debug APK |
-| iOS | Unsigned iOS Simulator .app archive |
+| Android | Debug APK |
+| Windows x64 | NSIS EXE and MSI |
+| Linux x64 | AppImage and DEB |
 
-## Build on your own machine
+macOS and iOS builds are intentionally not part of this release pipeline.
 
-Install Node.js 24+, Rust stable and the platform dependencies listed in the Tauri v2 prerequisite guide. Then:
+## Auto-connect and system kill switch
 
-    npm install
-    npm run desktop:icons
-    npm run desktop:build
+**Windows:** The installed WireGuard tunnel is registered as a Windows service. When Auto-connect is enabled, the service starts automatically at boot and WireGuard's full-tunnel firewall rules block ordinary traffic outside the tunnel. N-VPN also registers its desktop window to launch at user sign-in.
 
-On macOS, initialise and build the iOS simulator target:
+**Linux:** N-VPN installs a root-owned WireGuard profile, an nftables output kill switch, and two systemd services. The kill-switch service is required by `network-pre.target`; the tunnel service starts after the firewall. Auto-connect enables both services at boot. Closing the N-VPN window does not stop either service.
 
-    npm run ios:init
-    npm run ios:simulator
+**Android:** The user must approve Android's Always-on VPN and Block connections without VPN settings once. The app reflects their actual state and registers a WireGuard backend callback to restore the encrypted profile when Android starts the Always-on VPN service.
 
-The existing Android native app has its own Gradle project:
+## Important boundaries
 
-    gradle --no-daemon -p android assembleDebug
+A real VPN still needs a provisioned Entry gateway, Exit gateway, public endpoints, WireGuard keys, Rosenpass Entry↔Exit exchange, DNS, provider firewall rules and an operator-issued enrollment profile. Building an APK or desktop installer does not create those external servers.
 
-## Important feature boundary
-
-The Windows, macOS, Linux and iOS Tauri targets currently package the N-VPN control-panel UI. They are not a native WireGuard tunnel implementation on those platforms. The dashboard deliberately keeps its Connect control disabled until a real VPN backend/server registry is configured.
-
-The Android APK is a separate native WireGuard tunnel client, but it also needs a provisioned Entry/Exit service and an operator-issued enrollment profile. It is not connected to a live VPN fleet in this repository.
-
-The iOS artifact is a simulator build without Apple signing; it cannot be installed on a physical iPhone. Physical-device distribution and App Store submission need an Apple Developer account, registered Bundle ID, Network Extension capability, provisioning profile and signing certificate. No signed IPA is claimed.
-
-Desktop packages are unsigned. macOS distribution outside the App Store normally requires Developer ID signing and notarization; Windows public distribution should use code signing. See the official Tauri build and signing guidance:
-- https://v2.tauri.app/distribute/pipelines/github/
-- https://v2.tauri.app/distribute/sign/ios/
+Windows packages are unsigned and may trigger SmartScreen/UAC prompts. The APK produced here is a debug/sideload artifact, not a Play Store-signed release. Linux AppImage/DEB artifacts are unsigned. Do not describe these builds as an audited VPN service until end-to-end routing, DNS, kill-switch and failover tests have passed on real gateways.

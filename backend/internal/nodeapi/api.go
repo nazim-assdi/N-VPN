@@ -272,7 +272,7 @@ func hasDefaultRoute(output []byte, exitInterface string) bool {
 
 func hasEntryFirewallGuard(output []byte, clientInterface, exitInterface string) bool {
 	text := string(output)
-	if !strings.Contains(text, "chain forward") {
+	if !strings.Contains(text, "chain forward") || !strings.Contains(text, "hook forward") {
 		return false
 	}
 	allowRule := false

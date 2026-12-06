@@ -43,6 +43,16 @@
     ],
     "category": "Utility",
     "shortDescription": "N-VPN native WireGuard client",
-    "longDescription": "N-VPN native WireGuard client with operating-system tunnel services and kill-switch support."
+    "longDescription": "N-VPN native WireGuard client with operating-system tunnel services and kill-switch support.",
+    "linux": {
+      "deb": {
+        "depends": [
+          "wireguard-tools",
+          "nftables",
+          "policykit-1",
+          "resolvconf"
+        ]
+      }
+    }
   }
 }

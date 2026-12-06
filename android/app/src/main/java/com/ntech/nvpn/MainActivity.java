@@ -16,6 +16,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Switch;
 
 import com.wireguard.android.backend.GoBackend;
 import com.wireguard.android.backend.Tunnel;
@@ -32,7 +33,8 @@ import java.util.concurrent.Executors;
 
 public final class MainActivity extends Activity {
     private static final int REQUEST_VPN_PERMISSION = 4201;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private NvpnApplication appState;
+    private ExecutorService executor;
 
     private GoBackend backend;
     private TextView statusView;
@@ -40,27 +42,21 @@ public final class MainActivity extends Activity {
     private TextView privacyView;
     private EditText profileJsonInput;
     private Button connectButton;
+    private Switch autoConnectSwitch;
+    private boolean suppressAutoSwitchCallback;
+    private Tunnel tunnel;
     private String clientPrivateKey;
     private String clientPublicKey;
     private String wgConfigText;
     private boolean permissionPending;
 
-    private final Tunnel tunnel = new Tunnel() {
-        @Override
-        public String getName() {
-            return "N-VPN";
-        }
-
-        @Override
-        public void onStateChange(State newState) {
-            runOnUiThread(() -> showStatus("WireGuard state: " + newState));
-        }
-    };
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        backend = new GoBackend(getApplicationContext());
+        appState = (NvpnApplication) getApplication();
+        backend = appState.getBackend();
+        tunnel = appState.getTunnel();
+        executor = appState.getExecutor();
         buildUi();
         loadSavedProfile();
         updateRiskSignal();
@@ -113,11 +109,20 @@ public final class MainActivity extends Activity {
         importButton.setOnClickListener(v -> importProfile());
         root.addView(importButton);
 
-        root.addView(text("3. System kill switch", 17, 0xFFF1F5F9, true));
-        root.addView(text("Android must enforce Always-on VPN and Block connections without VPN. N-VPN will refuse to connect until both are enabled.", 13, 0xFF94A3B8, false));
-        Button settingsButton = button("Open Android VPN / Lockdown Settings");
-        settingsButton.setOnClickListener(v -> openVpnSettings());
+        root.addView(text("3. Auto-connect & system kill switch", 17, 0xFFF1F5F9, true));
+        root.addView(text("Android can restore N-VPN after a reboot and block every app from using an unprotected connection. Enable both system options below.", 13, 0xFF94A3B8, false));
+        autoConnectSwitch = new Switch(this);
+        autoConnectSwitch.setText("Auto-connect at device startup");
+        autoConnectSwitch.setTextColor(0xFFF1F5F9);
+        autoConnectSwitch.setPadding(0, dp(8), 0, dp(8));
+        autoConnectSwitch.setOnCheckedChangeListener((button, checked) -> {
+            if (!suppressAutoSwitchCallback) requestAutoConnectSetup(checked);
+        });
+        root.addView(autoConnectSwitch);
+        Button settingsButton = button("Configure Android Always-on / Lockdown");
+        settingsButton.setOnClickListener(v -> requestAutoConnectSetup(true));
         root.addView(settingsButton);
+        root.addView(text("Android requires you to approve Always-on VPN and Block connections without VPN in system settings. N-VPN verifies both before showing Auto-connect as enabled.", 12, 0xFF94A3B8, false));
 
         connectButton = button("Connect");
         connectButton.setOnClickListener(v -> toggleTunnel());
@@ -300,6 +305,51 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void requestAutoConnectSetup(boolean requested) {
+        if (wgConfigText == null || wgConfigText.isEmpty()) {
+            showStatus("Generate a device key and import a real VPN profile before enabling Auto-connect.");
+            refreshAutoConnectSwitch();
+            return;
+        }
+        Intent permissionIntent = VpnService.prepare(this);
+        if (permissionIntent != null) {
+            permissionPending = true;
+            startActivityForResult(permissionIntent, REQUEST_VPN_PERMISSION);
+            refreshAutoConnectSwitch();
+            return;
+        }
+
+        String message = requested
+                ? "In Android VPN settings, choose N-VPN, switch on Always-on VPN, then switch on Block connections without VPN. Return to N-VPN; the switch will only show enabled after both settings are verified. Android starts the WireGuard service after device restart."
+                : "Open Android VPN settings and turn off Always-on VPN and Block connections without VPN for N-VPN. This is controlled by Android, not by an app-only switch.";
+        new AlertDialog.Builder(this)
+                .setTitle(requested ? "Enable automatic protected connection" : "Turn off automatic connection")
+                .setMessage(message)
+                .setPositiveButton("Open settings", (dialog, which) -> openVpnSettings())
+                .setNegativeButton("Cancel", null)
+                .show();
+        refreshAutoConnectSwitch();
+    }
+
+    private void refreshAutoConnectSwitch() {
+        if (autoConnectSwitch == null) return;
+        boolean enabled = false;
+        boolean available = false;
+        try {
+            available = backend.isAlwaysOn() && backend.isLockdownEnabled();
+            enabled = available;
+        } catch (Exception ignored) {
+            // Keep the system setting unverified and do not claim Auto-connect.
+        }
+        suppressAutoSwitchCallback = true;
+        autoConnectSwitch.setChecked(enabled);
+        autoConnectSwitch.setEnabled(wgConfigText != null && !wgConfigText.isEmpty());
+        autoConnectSwitch.setText(enabled
+                ? "Auto-connect & lockdown enabled"
+                : "Auto-connect (requires Android system settings)");
+        suppressAutoSwitchCallback = false;
+    }
+
     private void openVpnSettings() {
         try {
             startActivity(new Intent(Settings.ACTION_VPN_SETTINGS));
@@ -309,12 +359,31 @@ public final class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (appState != null) {
+            appState.setTunnelStateListener(state -> {
+                showStatus("WireGuard state: " + state);
+                refreshButtonState();
+            });
+        }
+        refreshAutoConnectSwitch();
+        refreshButtonState();
+    }
+
+    @Override
+    protected void onPause() {
+        if (appState != null) appState.setTunnelStateListener(null);
+        super.onPause();
+    }
+
+    @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == REQUEST_VPN_PERMISSION && permissionPending) {
             permissionPending = false;
             if (resultCode == RESULT_OK) {
-                showStatus("VPN permission granted. Next enable Always-on VPN and Block connections without VPN in Android settings.");
+                showStatus("VPN permission granted. Configure Always-on VPN and Block connections without VPN in Android settings.");
                 openVpnSettings();
             } else {
                 showStatus("VPN permission was not granted.");
@@ -345,6 +414,7 @@ public final class MainActivity extends Activity {
                     publicKeyView.setText("Public key: not generated");
                     showStatus("Local profile and Keystore key wiped. Ask the operator to revoke the old server peer.");
                     refreshButtonState();
+                    refreshAutoConnectSwitch();
                 });
             } catch (Exception error) {
                 runOnUiThread(() -> showStatus("Wipe incomplete; disconnect or encrypted storage removal failed: " + safeMessage(error)));
@@ -392,6 +462,7 @@ public final class MainActivity extends Activity {
         boolean connected = false;
         try { connected = backend.getState(tunnel) == Tunnel.State.UP; } catch (Exception ignored) {}
         connectButton.setText(connected ? "Disconnect" : "Connect (requires system lockdown)");
+        refreshAutoConnectSwitch();
     }
 
     private void showStatus(String message) {
@@ -454,7 +525,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        executor.shutdown();
+        if (appState != null) appState.setTunnelStateListener(null);
         super.onDestroy();
     }
 }

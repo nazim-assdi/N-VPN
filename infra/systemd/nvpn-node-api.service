@@ -15,6 +15,7 @@ Group=root
 UMask=0077
 RuntimeDirectory=nvpn
 RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
 NoNewPrivileges=true
 CapabilityBoundingSet=CAP_NET_ADMIN
 AmbientCapabilities=CAP_NET_ADMIN

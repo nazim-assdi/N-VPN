@@ -18,10 +18,12 @@ The node API refuses client enrollment unless WireGuard interfaces, the policy r
 
 | Component | Address |
 |---|---|
-| Client IPv4 pool | 10.64.0.0/16 |\n| Client IPv6 ULA pool | fd64:64::/64 |
+| Client IPv4 pool | 10.64.0.0/16 |
+| Client IPv6 ULA pool | fd64:64::/64 |
 | Exit resolver | 10.64.0.1/32 on Exit wg-exit |
 | Entry client-facing interface | wg-client, UDP 51820 |
-| Entry-to-Exit IPv4 transit | Entry 10.65.0.2/30, Exit 10.65.0.1/30 |\n| Entry-to-Exit IPv6 transit | Entry fd65:65::2/126, Exit fd65:65::1/126 |
+| Entry-to-Exit IPv4 transit | Entry 10.65.0.2/30, Exit 10.65.0.1/30 |
+| Entry-to-Exit IPv6 transit | Entry fd65:65::2/126, Exit fd65:65::1/126 |
 | Exit WireGuard listener | UDP 51821 |
 | Entry policy table | 100, default device wg-exit |
 
@@ -39,7 +41,7 @@ Install from supported OS repositories: WireGuard tools, nftables, iproute2, sys
 4. Configure Exit wg-exit from templates/wg-exit-exit.conf.example; set its real private key and Entry peer public key.
 5. Enable both interfaces with systemd/wg-quick and allow only required UDP ports at the provider firewall. Do not expose the node API to the Internet.
 
-Entry's wg-exit peer must allow 0.0.0.0/0; Exit's peer back to Entry must allow 10.65.0.2/32 and 10.64.0.0/16. This makes Exit route client-subnet replies back through Entry.
+Entry's wg-exit peer must allow 0.0.0.0/0 and ::/0; Exit's peer back to Entry must allow 10.65.0.2/32, 10.64.0.0/16, fd65:65::2/128 and fd64:64::/64. This makes Exit route client-subnet IPv4 and IPv6 replies back through Entry. Configure a provider public IPv6 address/default route on Exit; the Exit firewall script deliberately refuses to enable dual-stack egress without it.
 
 ## Entry routing and anti-fallback firewall
 

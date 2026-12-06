@@ -179,6 +179,9 @@ public final class MainActivity extends Activity {
             String serverPublicKey = profile.getString("serverPublicKey");
             String psk = profile.getString("presharedKey");
             int mtu = profile.optInt("mtu", 1380);
+            if (mtu < 1280 || mtu > 1420) {
+                throw new IllegalArgumentException("The tunnel MTU is outside the supported safe range.");
+            }
             JSONArray allowed = profile.getJSONArray("allowedIPs");
             if (allowed.length() != 1 || !"0.0.0.0/0".equals(allowed.getString(0))) {
                 throw new IllegalArgumentException("This build requires one full IPv4 tunnel route; split-tunnel and unconfigured IPv6 routes are rejected.");
@@ -189,8 +192,8 @@ public final class MainActivity extends Activity {
             if (!address.matches("10\\.64\\.(?!0\\.1)([0-9]{1,3})\\.([0-9]{1,3})/32")) {
                 throw new IllegalArgumentException("The assigned client address is outside the N-VPN client subnet.");
             }
-            if (psk.length() != 44 || serverPublicKey.length() != 44 || !endpoint.contains(":")) {
-                throw new IllegalArgumentException("The enrollment profile is incomplete.");
+            if (psk.length() != 44 || serverPublicKey.length() != 44 || !isValidEndpoint(endpoint)) {
+                throw new IllegalArgumentException("The enrollment profile is incomplete or contains an invalid Entry endpoint.");
             }
 
             String candidate = "[Interface]\n"
@@ -385,6 +388,23 @@ public final class MainActivity extends Activity {
 
     private void showStatus(String message) {
         if (statusView != null) statusView.setText(message);
+    }
+
+    private static boolean isValidEndpoint(String endpoint) {
+        if (endpoint == null || endpoint.length() > 260 || endpoint.indexOf('\\n') >= 0 || endpoint.indexOf('\\r') >= 0) {
+            return false;
+        }
+        java.util.regex.Matcher matcher = java.util.regex.Pattern
+                .compile("^(?:\\\\[[0-9A-Fa-f:]+\\\\]|[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?):([1-9][0-9]{0,4})$")
+                .matcher(endpoint);
+        if (!matcher.matches()) return false;
+        int separator = endpoint.lastIndexOf(':');
+        try {
+            int port = Integer.parseInt(endpoint.substring(separator + 1));
+            return port >= 1 && port <= 65535;
+        } catch (NumberFormatException error) {
+            return false;
+        }
     }
 
     private static void requireEquals(String actual, String expected, String message) {

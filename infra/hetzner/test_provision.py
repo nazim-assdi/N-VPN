@@ -14,6 +14,8 @@ class ProvisioningTests(unittest.TestCase):
         self.assertEqual(set(PROVISION.LOCATIONS), {"fsn1", "nbg1", "hel1", "ash", "hil", "sin"})
         self.assertEqual(PROVISION.LOCATIONS["sin"]["city"], "Singapore")
         self.assertEqual(PROVISION.LOCATIONS["ash"]["countryCode"], "US")
+        self.assertEqual(PROVISION.LOCATIONS["ash"]["recommendedServerType"], "cpx21")
+        self.assertEqual(PROVISION.LOCATIONS["sin"]["recommendedServerType"], "cpx22")
 
     def test_ssh_cidrs_must_be_explicit_and_valid(self):
         with self.assertRaises(PROVISION.ProvisionError):

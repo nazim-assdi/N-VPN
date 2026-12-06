@@ -65,7 +65,7 @@ Install Unbound and use templates/unbound-nvpn.conf.example. Bind only to 10.64.
 
 Generate a separate Rosenpass keypair on each server into /run/nvpn/rosenpass (tmpfs). Exchange public key files out-of-band; never exchange secret keys. Copy systemd/nvpn-rosenpass@.service to /etc/systemd/system/ and create the instance environment file under /run/nvpn/rosenpass/. Set local secret/public key files, remote public key file, remote endpoint, WireGuard device, WireGuard peer key and peer AllowedIPs for the exact topology. Start the unit at both ends.
 
-Rosenpass's peer wireguard mode directly installs the exchanged secret as the WireGuard PSK. The upstream manual documents the command syntax: https://rosenpass.eu/docs/rosenpass-tool/manuals/rosenpass/. The N-VPN unit template is a starting point; check it against the installed Rosenpass version's --help and manual before enabling it.
+Rosenpass's peer wireguard mode directly installs the exchanged secret as the WireGuard PSK. Use numeric peer IP addresses for the low-level peer endpoint in the current CLI mode; test the exact invocation against the installed version. The upstream manual documents the command syntax: https://rosenpass.eu/docs/rosenpass-tool/manuals/rosenpass/. The N-VPN unit template is a starting point; check it against the installed Rosenpass version's --help and manual before enabling it.
 
 The Rosenpass process rekeys periodically. Keep clocks synchronized and monitor service restarts, stale WireGuard handshakes and key-exchange failures.
 
@@ -81,7 +81,22 @@ This script does not turn the OS root filesystem into a diskless image. Full RAM
     go test ./...
     go build -trimpath -ldflags="-s -w" -o /usr/local/bin/nvpn-node ./cmd/nvpn-node
 
-Create /etc/nvpn/node-api.env mode 0600 from infra/node-api.env.example, set a random 48+ character operator token, public endpoint and correct interfaces, then install infra/systemd/nvpn-node-api.service. The service binds to 127.0.0.1:8088 and requires both hops and their recent handshake.
+Create /etc/nvpn/node-api.env mode 0600 from infra/node-api.env.example. Set a random 48+ character operator token, Entry public endpoint, exact Exit WireGuard peer public key, correct interfaces and the Rosenpass systemd unit name. Install infra/systemd/nvpn-node-api.service. The service binds to 127.0.0.1:8088 and refuses enrollment unless both WireGuard interfaces, the Entry policy route/firewall, a non-empty Exit peer PSK, a fresh Entry-to-Exit handshake and the local Rosenpass unit are ready.
+
+Operator enrollment (run on Entry, locally or through an SSH port-forward; never expose this API publicly):
+
+    umask 077
+    export NVPN_ADMIN_TOKEN='the-secret-from-node-api.env'
+    CLIENT_PUBLIC_KEY='copied-from-the-device'
+    curl --fail --silent --show-error \
+      -H "Authorization: Bearer $NVPN_ADMIN_TOKEN" \
+      -H "Content-Type: application/json" \
+      --data "$(printf '{"publicKey":"%s","name":"android-device"}' "$CLIENT_PUBLIC_KEY")" \
+      http://127.0.0.1:8088/v1/clients
+
+Deliver the returned JSON to the user over an authenticated private channel. The PresharedKey is a one-time credential. The client private key is not part of this response and stays on Android.
+
+List enrolled public keys and assigned addresses with GET /v1/clients. Revoke a device with DELETE /v1/clients?publicKey=<public-key>, using the same Authorization header. Do not place the admin token or returned PSK in shell history, chat, analytics or logs.
 
 An operator may call the API locally, through SSH port forwarding, with the admin bearer token. A returned client PSK is shown once; never paste it into a public issue or browser telemetry. The API accepts only a client's public key—the client private key must be generated and kept on the device.
 

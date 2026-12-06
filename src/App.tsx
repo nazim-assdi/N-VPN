@@ -1,5 +1,6 @@
 import { ArrowRight, MapPin, Settings2, Shield } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
+import { disable as disableAutoStart, enable as enableAutoStart, isEnabled as isAutoStartEnabled } from '@tauri-apps/plugin-autostart';
 import { useEffect, useState } from 'react';
 import { SettingsView } from './components/SettingsView';
 
@@ -31,6 +32,9 @@ export default function App() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [keyError, setKeyError] = useState<string | null>(null);
+  const [autoConnectEnabled, setAutoConnectEnabled] = useState(false);
+  const [autoConnectBusy, setAutoConnectBusy] = useState(false);
+  const [autoConnectError, setAutoConnectError] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -42,13 +46,19 @@ export default function App() {
     Promise.all([
       invoke<TunnelStatus>('get_tunnel_status'),
       invoke<DeviceKeyInfo | null>('get_device_key_info'),
-    ]).then(([status, savedKey]) => {
+      invoke<boolean>('get_auto_connect'),
+      isAutoStartEnabled(),
+    ]).then(async ([status, savedKey, serviceAuto, appAuto]) => {
       if (cancelled) return;
       setConnected(status.connected);
       setProfileImported(status.profileImported);
       setLocation(status.location);
       setMessage(status.message);
       setKeyInfo(savedKey);
+      setAutoConnectEnabled(serviceAuto);
+      // Keep the desktop app and the OS tunnel service in sync at sign-in.
+      if (serviceAuto && !appAuto) await enableAutoStart();
+      if (!serviceAuto && appAuto) await disableAutoStart();
     }).catch((error: unknown) => {
       if (!cancelled) setMessage(error instanceof Error ? error.message : 'Could not read the native VPN state.');
     });
@@ -105,6 +115,11 @@ export default function App() {
     setBusy(true);
     setMessage('');
     try {
+      if (connected && autoConnectEnabled) {
+        await invoke<boolean>('set_auto_connect', { enabled: false });
+        await disableAutoStart();
+        setAutoConnectEnabled(false);
+      }
       const status = await invoke<TunnelStatus>(connected ? 'disconnect_tunnel' : 'connect_tunnel');
       setConnected(status.connected);
       setProfileImported(status.profileImported);
@@ -114,6 +129,45 @@ export default function App() {
       setMessage(error instanceof Error ? error.message : 'The native WireGuard operation failed.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const toggleAutoConnect = async (enabled: boolean) => {
+    if (!isDesktopShell()) return;
+    if (enabled && !profileImported) {
+      setAutoConnectError('Import an operator-issued VPN profile before enabling Auto-connect.');
+      return;
+    }
+    setAutoConnectBusy(true);
+    setAutoConnectError(null);
+    try {
+      if (enabled) {
+        await invoke<boolean>('set_auto_connect', { enabled: true });
+        try {
+          await enableAutoStart();
+        } catch (error) {
+          await invoke<boolean>('set_auto_connect', { enabled: false });
+          throw error;
+        }
+        setAutoConnectEnabled(true);
+        const status = await invoke<TunnelStatus>('get_tunnel_status');
+        setConnected(status.connected);
+        setMessage('Auto-connect is enabled. The OS tunnel service will start with the computer, and the kill switch remains active when the app window is closed.');
+      } else {
+        await invoke<boolean>('set_auto_connect', { enabled: false });
+        await disableAutoStart();
+        setAutoConnectEnabled(false);
+        setMessage('Auto-connect is off. The current VPN tunnel stays connected until you press Disconnect.');
+      }
+    } catch (error) {
+      setAutoConnectError(error instanceof Error ? error.message : 'Could not update the OS auto-connect settings.');
+      try {
+        setAutoConnectEnabled(await invoke<boolean>('get_auto_connect'));
+      } catch {
+        // Keep the last verified state if the OS status cannot be read.
+      }
+    } finally {
+      setAutoConnectBusy(false);
     }
   };
 
@@ -205,6 +259,10 @@ export default function App() {
           <SettingsView
             darkMode={darkMode}
             onToggleDarkMode={() => setDarkMode(value => !value)}
+            autoConnectEnabled={autoConnectEnabled}
+            autoConnectBusy={autoConnectBusy}
+            autoConnectError={autoConnectError}
+            onToggleAutoConnect={toggleAutoConnect}
             profileJson={profileJson}
             onProfileJsonChange={setProfileJson}
             profileImported={profileImported}

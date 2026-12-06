@@ -39,6 +39,8 @@ struct EnrollmentProfile {
     preshared_key: String,
     allowed_ips: Vec<String>,
     mtu: u16,
+    #[serde(default, rename = "mode")]
+    _mode: Option<String>,
     #[serde(default)]
     location: Option<String>,
 }

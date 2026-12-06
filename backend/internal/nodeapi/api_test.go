@@ -109,6 +109,12 @@ func TestCheckReadyRequiresRosenpassPSKAndFreshExitHandshake(t *testing.T) {
 		if binary == "wg" && len(args) >= 3 && args[2] == "latest-handshakes" {
 			return []byte(cfg.ExitPeerPublicKey + "\t" + strconv.FormatInt(now, 10) + "\n"), nil
 		}
+		if binary == "ip" {
+			return []byte("default dev wg-exit scope link\n"), nil
+		}
+		if binary == "nft" {
+			return []byte("table inet nvpn_entry { chain forward { iifname \"wg-client\" oifname \"wg-exit\" counter accept; iifname \"wg-client\" counter drop; } }\n"), nil
+		}
 		return []byte("configured\n"), nil
 	}
 	api, err := New(cfg, runner)
@@ -124,11 +130,40 @@ func TestCheckReadyRequiresRosenpassPSKAndFreshExitHandshake(t *testing.T) {
 		if binary == "wg" && len(args) >= 3 && args[2] == "latest-handshakes" {
 			return []byte(cfg.ExitPeerPublicKey + "\t0\n"), nil
 		}
+		if binary == "ip" {
+			return []byte("default dev wg-exit scope link\n"), nil
+		}
+		if binary == "nft" {
+			return []byte("table inet nvpn_entry { chain forward { iifname \"wg-client\" oifname \"wg-exit\" counter accept; iifname \"wg-client\" counter drop; } }\n"), nil
+		}
 		return []byte("configured\n"), nil
 	}
 	staleAPI, err := New(cfg, staleRunner)
 	if err != nil { t.Fatal(err) }
 	if err := staleAPI.checkReady(context.Background()); err == nil {
 		t.Fatal("node with no recent Entry-to-Exit handshake must not be ready")
+	}
+}
+
+func TestRouteReadinessRequiresExitDevice(t *testing.T) {
+	if !hasDefaultRoute([]byte("default dev wg-exit scope link\n"), "wg-exit") {
+		t.Fatal("expected the Exit default route to pass")
+	}
+	if hasDefaultRoute([]byte("default via 192.0.2.1 dev eth0\n"), "wg-exit") {
+		t.Fatal("a WAN default route must not pass Entry readiness")
+	}
+	if hasDefaultRoute([]byte(""), "wg-exit") {
+		t.Fatal("an empty route table must not pass readiness")
+	}
+}
+
+func TestFirewallReadinessRequiresClientAllowAndDropGuard(t *testing.T) {
+	secure := []byte("chain forward { iifname \"wg-client\" oifname \"wg-exit\" counter accept; iifname \"wg-client\" counter drop; }")
+	if !hasEntryFirewallGuard(secure, "wg-client", "wg-exit") {
+		t.Fatal("expected Entry firewall allow/drop guard")
+	}
+	open := []byte("chain forward { iifname \"wg-client\" oifname \"wg-exit\" counter accept; }")
+	if hasEntryFirewallGuard(open, "wg-client", "wg-exit") {
+		t.Fatal("missing client fail-closed drop rule must not pass readiness")
 	}
 }

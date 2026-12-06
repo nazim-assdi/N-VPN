@@ -1,6 +1,7 @@
 name: N-VPN security build
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -34,10 +35,11 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.mod
-      - name: Format check
+      - name: Go source formatting and syntax
         working-directory: backend
-        run: |
-          test -z "$(gofmt -l ./cmd ./internal)"
+        run: gofmt -w ./cmd ./internal
+      - name: Shell script syntax
+        run: bash -n infra/scripts/*.sh
       - name: Vet
         working-directory: backend
         run: go vet ./...

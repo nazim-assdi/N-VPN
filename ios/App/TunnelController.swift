@@ -10,6 +10,7 @@ final class TunnelController: ObservableObject {
 
     private var manager: NETunnelProviderManager?
     private var observer: NSObjectProtocol?
+    var onStatusChange: ((Bool, String) -> Void)?
 
     func refresh() async {
         do {
@@ -17,6 +18,7 @@ final class TunnelController: ObservableObject {
             manager = loaded
             isConnected = loaded?.connection.status == .connected
             statusText = isConnected ? "WireGuard tunnel active" : "Not connected"
+            onStatusChange?(isConnected, statusText)
             observeStatus()
         } catch {
             statusText = error.localizedDescription
@@ -47,22 +49,28 @@ final class TunnelController: ObservableObject {
         loaded.protocolConfiguration = proto
         loaded.isEnabled = true
 
-        let rule = NEOnDemandRuleConnect()
-        rule.interfaceTypeMatch = .any
-        loaded.onDemandRules = [rule]
-        loaded.isOnDemandEnabled = true
+        loaded.onDemandRules = nil
+        loaded.isOnDemandEnabled = false
 
         try await save(loaded)
         try await reload(loaded)
         try loaded.connection.startVPNTunnel()
         manager = loaded
         statusText = "Starting WireGuard tunnel…"
+        onStatusChange?(false, statusText)
         observeStatus()
     }
 
     func disconnect() {
-        manager?.connection.stopVPNTunnel()
-        statusText = "Disconnecting…"
+        guard let manager else { return }
+        manager.isOnDemandEnabled = false
+        manager.saveToPreferences { [weak self] _ in
+            manager.connection.stopVPNTunnel()
+            Task { @MainActor in
+                self?.statusText = "Disconnecting…"
+                self?.onStatusChange?(false, "Disconnecting…")
+            }
+        }
     }
 
     func wipe() {
@@ -110,6 +118,7 @@ final class TunnelController: ObservableObject {
                 guard let self, let connection = self.manager?.connection else { return }
                 self.isConnected = connection.status == .connected
                 self.statusText = self.isConnected ? "WireGuard tunnel active" : String(describing: connection.status)
+                self.onStatusChange?(self.isConnected, self.statusText)
             }
         }
     }

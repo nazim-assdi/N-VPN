@@ -113,8 +113,8 @@ def validate_ssh_key(value: str) -> str:
     except (ValueError, base64.binascii.Error):
         raise ProvisionError("NVPN_SSH_PUBLIC_KEY contains invalid base64 data.") from None
     # SSH wire format: uint32(11) + 'ssh-ed25519' + uint32(32) + 32-byte key.
-    if (len(blob) != 51 or blob[:4] != b"\\x00\\x00\\x00\\x0b"
-            or blob[4:15] != b"ssh-ed25519" or blob[15:19] != b"\\x00\\x00\\x00 "):
+    if (len(blob) != 51 or blob[:4] != bytes.fromhex("0000000b")
+            or blob[4:15] != b"ssh-ed25519" or blob[15:19] != bytes.fromhex("00000020")):
         raise ProvisionError("NVPN_SSH_PUBLIC_KEY is not a valid 32-byte Ed25519 key.")
     if not any(blob[19:]):
         raise ProvisionError("NVPN_SSH_PUBLIC_KEY must not contain an all-zero key.")

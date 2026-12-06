@@ -120,7 +120,10 @@ func TestCheckReadyRequiresRosenpassPSKAndFreshExitHandshake(t *testing.T) {
 			return []byte(cfg.ExitPeerPublicKey + "\t" + strconv.FormatInt(now, 10) + "\n"), nil
 		}
 		if binary == "ip" {
-			if len(args) > 0 && args[0] == "-6" && len(args) > 1 && args[1] == "rule" {
+			if len(args) > 0 && args[0] == "rule" {
+				return []byte("100: from 10.64.0.0/16 lookup 100\n"), nil
+			}
+			if len(args) > 1 && args[0] == "-6" && args[1] == "rule" {
 				return []byte("100: from fd64:64::/64 lookup 100\n"), nil
 			}
 			return []byte("default dev wg-exit scope link\n"), nil
@@ -144,7 +147,10 @@ func TestCheckReadyRequiresRosenpassPSKAndFreshExitHandshake(t *testing.T) {
 			return []byte(cfg.ExitPeerPublicKey + "\t0\n"), nil
 		}
 		if binary == "ip" {
-			if len(args) > 0 && args[0] == "-6" && len(args) > 1 && args[1] == "rule" {
+			if len(args) > 0 && args[0] == "rule" {
+				return []byte("100: from 10.64.0.0/16 lookup 100\n"), nil
+			}
+			if len(args) > 1 && args[0] == "-6" && args[1] == "rule" {
 				return []byte("100: from fd64:64::/64 lookup 100\n"), nil
 			}
 			return []byte("default dev wg-exit scope link\n"), nil

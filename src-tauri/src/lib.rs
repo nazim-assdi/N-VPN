@@ -7,6 +7,7 @@ use std::{
     io::Write,
     path::{Path, PathBuf},
     process::{Command, Output, Stdio},
+    net::ToSocketAddrs,
 };
 
 #[derive(Serialize)]
@@ -20,6 +21,7 @@ struct DeviceKeyInfo {
 #[serde(rename_all = "camelCase")]
 struct TunnelStatus {
     connected: bool,
+    profile_imported: bool,
     location: Option<String>,
     message: String,
 }
@@ -319,9 +321,11 @@ fn location_label(app: &tauri::AppHandle) -> Option<String> {
 #[tauri::command]
 fn get_tunnel_status(app: tauri::AppHandle) -> TunnelStatus {
     let connected = tunnel_interface_exists();
+    let imported = config_path(&app).map(|path| path.is_file()).unwrap_or(false);
     TunnelStatus {
         connected,
-        location: if connected { location_label(&app) } else { None },
+        profile_imported: imported,
+        location: if imported { location_label(&app) } else { None },
         message: if connected { "Native WireGuard interface is running. Verify the remote Exit route before relying on it.".into() } else { "Disconnected".into() },
     }
 }

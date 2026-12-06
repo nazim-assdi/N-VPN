@@ -5,30 +5,30 @@ type Status = 'ready' | 'required' | 'unavailable';
 interface Control { title: string; detail: string; status: Status; }
 
 const statusLabel: Record<Status, string> = {
-  ready: 'Implemented in this layer',
-  required: 'Deployment required',
+  ready: 'Source included',
+  required: 'Deployment / testing required',
   unavailable: 'Not configured',
 };
 
 const clientControls: Control[] = [
-  { title: 'WireGuard · ChaCha20-Poly1305 / X25519', detail: 'WireGuard supplies authenticated encryption and a Noise-based handshake when connected to a real, provisioned peer. This browser UI does not establish that tunnel.', status: 'required' },
-  { title: 'AES-256-GCM', detail: 'A supported OpenVPN data-channel cipher option, not an extra encryption layer automatically stacked on top of WireGuard.', status: 'required' },
-  { title: 'Perfect Forward Secrecy', detail: 'WireGuard performs fresh ephemeral handshakes. It becomes effective only when the real native tunnel and peer are operating.', status: 'required' },
-  { title: 'Post-Quantum · Rosenpass / ML-KEM', detail: 'Not enabled. A random WireGuard PSK alone is not post-quantum key exchange; both ends need a compatible hybrid exchange and key lifecycle.', status: DEPLOYMENT_STATUS.postQuantumKeyExchangeConfigured ? 'ready' : 'unavailable' },
+  { title: 'WireGuard · ChaCha20-Poly1305 / X25519', detail: 'Native Android client uses the official WireGuard tunnel library; the Go API enrolls device public keys. Real Entry/Exit hosts, peer keys, signed APK and physical-device validation are still required.', status: 'required' },
+  { title: 'AES-256-GCM · local profile storage', detail: 'Android private keys and imported tunnel profiles are encrypted at rest with Android Keystore AES-256-GCM. This is storage encryption only; WireGuard traffic uses ChaCha20-Poly1305 and AES-GCM is not an extra packet-encryption layer.', status: 'ready' },
+  { title: 'Perfect Forward Secrecy', detail: 'The native WireGuard client and server interfaces are the selected data plane. Fresh handshakes/PFS still require real peers, rekeying and capture/rotation tests on the deployed nodes.', status: 'required' },
+  { title: 'Post-Quantum · Rosenpass', detail: 'Entry/Exit Rosenpass systemd and key-rotation templates are included, and the node API checks for an installed Exit PSK and fresh handshake. Both real nodes still need verified Rosenpass binaries, peer keys and exchange tests. The Android-to-Entry hop is not post-quantum.', status: DEPLOYMENT_STATUS.postQuantumKeyExchangeConfigured ? 'ready' : 'required' },
 ];
 
 const networkControls: Control[] = [
-  { title: 'System-level kill switch', detail: 'Must be enforced by Android Always-on VPN / Block without VPN, or native OS firewall rules. A web page cannot block all device traffic.', status: DEPLOYMENT_STATUS.systemKillSwitchEnforced ? 'ready' : 'required' },
-  { title: 'DNS and IPv6 leak protection', detail: 'Requires full-tunnel routes, controlled resolvers, IPv6 policy and OS firewall rules, followed by leak testing on every supported OS.', status: DEPLOYMENT_STATUS.dnsLeakProtectionVerified ? 'ready' : 'required' },
-  { title: 'Two-node Multi-Hop', detail: 'Needs two real relays, separate peer credentials, forwarding policy and verified routing. Selecting two countries in the UI is not a working double VPN.', status: DEPLOYMENT_STATUS.multiHopRoutingConfigured ? 'ready' : 'required' },
-  { title: 'API certificate pinning', detail: 'Native clients can pin a carefully rotated SPKI/public-key identity. Browser JavaScript cannot override the browser TLS trust store; use HTTPS, HSTS and secure response headers for this web UI.', status: DEPLOYMENT_STATUS.apiCertificatePinningConfigured ? 'ready' : 'required' },
-  { title: 'Root / jailbreak and anti-tamper', detail: 'R8/obfuscation, Play Integrity or equivalent attestation and root-risk checks require native Android/iOS builds. They raise attack cost but cannot make reverse engineering impossible.', status: DEPLOYMENT_STATUS.nativeAntiTamperConfigured ? 'ready' : 'required' },
+  { title: 'System-level kill switch', detail: 'Android client checks the system Always-on VPN and Block connections without VPN state before connecting; the user must enable both in Android settings. Linux Entry drop-on-exit-failure firewall policy is included. OS/device failover testing remains.', status: DEPLOYMENT_STATUS.systemKillSwitchEnforced ? 'ready' : 'required' },
+  { title: 'DNS and IPv6 leak protection', detail: 'Private Unbound resolver and full IPv4 client route templates are included. IPv6 is not provisioned as a service route; firewall policy and real-device DNS/IPv6/WebRTC leak tests must pass before this is marked verified.', status: DEPLOYMENT_STATUS.dnsLeakProtectionVerified ? 'ready' : 'required' },
+  { title: 'Two-node Multi-Hop', detail: 'Entry/Exit WireGuard templates, source-policy routing, client-subnet nftables anti-fallback rules, Exit NAT and Rosenpass peer exchange are in the repository. Two live servers and end-to-end packet/failover tests are not deployed yet.', status: DEPLOYMENT_STATUS.multiHopRoutingConfigured ? 'ready' : 'required' },
+  { title: 'API certificate pinning', detail: 'Not implemented: the native client currently imports an operator-delivered enrollment profile and does not call a public API. The node management API is loopback-only for SSH/private management; pinning is required before adding a remote client API.', status: DEPLOYMENT_STATUS.apiCertificatePinningConfigured ? 'ready' : 'unavailable' },
+  { title: 'Root / jailbreak and anti-tamper', detail: 'Android release R8/minification rules and advisory root/debugger/test-key checks are included. Play Integrity attestation, jailbreak-specific iOS controls and anti-tamper policy are still required; detection is never unbypassable.', status: DEPLOYMENT_STATUS.nativeAntiTamperConfigured ? 'ready' : 'required' },
 ];
 
 const serverControls: Control[] = [
-  { title: 'RAM-only / diskless nodes', detail: 'Requires a signed immutable boot image, tmpfs runtime state, disabled swap/core dumps, controlled crash reporting and verified reboot wiping.', status: DEPLOYMENT_STATUS.serverRamOnlyVerified ? 'ready' : 'required' },
+  { title: 'RAM-only / diskless nodes', detail: 'A tmpfs runtime preparation script, volatile journald setup, swap/core-dump controls and boot ordering are included. The root filesystem is not diskless; signed immutable boot and provider/storage audits are still required.', status: DEPLOYMENT_STATUS.serverRamOnlyVerified ? 'ready' : 'required' },
   { title: 'DDoS protection', detail: 'Requires upstream provider scrubbing plus rate limits, firewall policy and capacity planning. Host firewall rules alone cannot stop volumetric attacks.', status: DEPLOYMENT_STATUS.ddosProtectionVerified ? 'ready' : 'required' },
-  { title: 'Hardened Linux kernel and services', detail: 'Requires timely kernel updates, minimal packages, least-privilege services, SSH key-only access, nftables, AppArmor/SELinux and monitored change control.', status: DEPLOYMENT_STATUS.serverHardeningVerified ? 'ready' : 'required' },
+  { title: 'Hardened Linux kernel and services', detail: 'A reviewed sysctl example, restricted systemd units, loopback-only management API and nftables deployment scripts are included. Apply on real hosts, retain console recovery and audit SSH, AppArmor/SELinux, updates and monitoring.', status: DEPLOYMENT_STATUS.serverHardeningVerified ? 'ready' : 'required' },
 ];
 
 function ControlRow({ item }: { item: Control }) {

@@ -153,8 +153,11 @@ mod platform {
     }
 
     pub fn connect(profile_path: &Path) -> Result<(), String> {
+        // A newly installed WireGuard service must not silently become a boot
+        // service unless the user explicitly enabled Auto-connect.
+        let preserve_auto = if service_exists() { auto_enabled()? } else { false };
         install_service(profile_path)?;
-        if !auto_enabled()? {
+        if !preserve_auto {
             set_start_mode("demand")?;
         }
         start_service()
@@ -263,7 +266,7 @@ ExecStart=$NFT -f /etc/nvpn/nvpn-killswitch.nft
 ExecStop=$NFT delete table inet nvpn_killswitch
 
 [Install]
-WantedBy=network-pre.target
+RequiredBy=network-pre.target
 EOF
 
   cat > /etc/systemd/system/nvpn-tunnel.service <<EOF
@@ -358,11 +361,25 @@ esac
     }
 
     pub fn is_running() -> bool {
-        Command::new("systemctl")
+        let service_active = Command::new("systemctl")
             .args(["is-active", "--quiet", "nvpn-tunnel.service"])
             .status()
             .map(|s| s.success())
-            .unwrap_or(false)
+            .unwrap_or(false);
+        if !service_active {
+            return false;
+        }
+        let wg = ["/usr/bin/wg", "/usr/sbin/wg", "/bin/wg"]
+            .iter()
+            .map(PathBuf::from)
+            .find(|path| path.is_file());
+        wg.map(|path| {
+            Command::new(path)
+                .args(["show", "nvpn0"])
+                .status()
+                .map(|status| status.success())
+                .unwrap_or(false)
+        }).unwrap_or(false)
     }
 
     pub fn auto_enabled() -> Result<bool, String> {

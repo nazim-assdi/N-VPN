@@ -3,11 +3,53 @@
   "source": "Hetzner Cloud locations documentation",
   "asOf": "2026-12-06",
   "locations": [
-    {"id":"fsn1","city":"Falkenstein","country":"Germany","countryCode":"DE","region":"Europe","recommendedServerType":"cpx22"},
-    {"id":"nbg1","city":"Nuremberg","country":"Germany","countryCode":"DE","region":"Europe"},
-    {"id":"hel1","city":"Helsinki","country":"Finland","countryCode":"FI","region":"Europe"},
-    {"id":"ash","city":"Ashburn, Virginia","country":"United States","countryCode":"US","region":"North America","recommendedServerType":"cpx21"},
-    {"id":"hil","city":"Hillsboro, Oregon","country":"United States","countryCode":"US","region":"North America"},
-    {"id":"sin","city":"Singapore","country":"Singapore","countryCode":"SG","region":"Asia-Pacific","recommendedServerType":"cpx22"}
+    {
+      "id": "fsn1",
+      "city": "Falkenstein",
+      "country": "Germany",
+      "countryCode": "DE",
+      "region": "Europe",
+      "recommendedServerType": "cpx22"
+    },
+    {
+      "id": "nbg1",
+      "city": "Nuremberg",
+      "country": "Germany",
+      "countryCode": "DE",
+      "region": "Europe",
+      "recommendedServerType": "cpx22"
+    },
+    {
+      "id": "hel1",
+      "city": "Helsinki",
+      "country": "Finland",
+      "countryCode": "FI",
+      "region": "Europe",
+      "recommendedServerType": "cpx22"
+    },
+    {
+      "id": "ash",
+      "city": "Ashburn, Virginia",
+      "country": "United States",
+      "countryCode": "US",
+      "region": "North America",
+      "recommendedServerType": "cpx21"
+    },
+    {
+      "id": "hil",
+      "city": "Hillsboro, Oregon",
+      "country": "United States",
+      "countryCode": "US",
+      "region": "North America",
+      "recommendedServerType": "cpx21"
+    },
+    {
+      "id": "sin",
+      "city": "Singapore",
+      "country": "Singapore",
+      "countryCode": "SG",
+      "region": "Asia-Pacific",
+      "recommendedServerType": "cpx22"
+    }
   ]
 }

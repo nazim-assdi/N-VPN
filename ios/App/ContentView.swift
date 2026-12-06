@@ -111,7 +111,7 @@ final class NVPNModel: ObservableObject {
                 connected = tunnel.isConnected
                 status = tunnel.statusText
                 error = nil
-            } catch { error = error.localizedDescription }
+            } catch { self.error = error.localizedDescription }
         }
     }
 

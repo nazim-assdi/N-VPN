@@ -95,11 +95,8 @@ final class NVPNModel: ObservableObject {
             try SecureTunnelStore.save(location, account: "wg-location")
             profileJSON = ""
             error = nil
-            status = "Enrollment profile validated. Import saved securely to Keychain on connect."
-            Task {
-                do { try await tunnel.connect(wgQuickConfig: config); connected = tunnel.isConnected }
-                catch { self.error = error.localizedDescription }
-            }
+            try SecureTunnelStore.save(config, account: "wg-profile")
+            status = "Enrollment profile saved securely. Press Connect to start the tunnel."
         } catch {
             self.error = error.localizedDescription
         }

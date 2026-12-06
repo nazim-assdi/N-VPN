@@ -357,12 +357,12 @@ export function TunnelView({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              Zero-Knowledge Encapsulation Path
+              VPN Route Preview (Not an Active Tunnel)
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               {settings.doubleEncryption
-                ? 'Two independent cryptographic layers ensure neither entry nor exit node sees both identity and destination.'
-                : 'Single-hop kernel-space tunnel with RAM-only key isolation.'}
+                ? 'Two-hop selection is a preview only; no two-relay tunnel or routing backend is provisioned in this build.'
+                : 'Preview only — no live native tunnel or verified RAM-only server is active.'}
             </p>
           </div>
           <button
@@ -406,10 +406,10 @@ export function TunnelView({
             <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
               {settings.doubleEncryption
                 ? `${entryServer.city}, ${entryServer.countryCode}`
-                : 'Single-Hop Direct'}
+                : 'Single-Hop Preview'}
             </p>
             <p className="mt-1 truncate font-mono text-xs text-slate-500 dark:text-slate-400">
-              {settings.doubleEncryption ? 'Outer: ChaCha20-Poly1305' : 'Bypassed'}
+              {settings.doubleEncryption ? 'WireGuard cipher (when provisioned)' : 'Bypassed'}
             </p>
           </div>
 
@@ -419,7 +419,7 @@ export function TunnelView({
               {exitServer.city}, {exitServer.countryCode}
             </p>
             <p className="mt-1 truncate font-mono text-xs text-slate-500 dark:text-slate-400">
-              {settings.doubleEncryption ? 'Inner: AES-256-GCM + PSK' : 'ChaCha20-Poly1305'}
+              {settings.doubleEncryption ? 'Second hop not provisioned' : 'ChaCha20-Poly1305'}
             </p>
           </div>
         </div>
@@ -449,7 +449,7 @@ export function TunnelView({
             <SwitchRow
               id="switch-double-encryption"
               label="Double-Encryption Multi-Hop"
-              description="Route traffic through two independent countries with layered ChaCha20 + AES-256-GCM encryption."
+              description="Selects two endpoints in this preview; real two-relay routing and separate peer keys are not configured yet."
               checked={settings.doubleEncryption}
               onToggle={() => onUpdateSettings({ doubleEncryption: !settings.doubleEncryption })}
             />
@@ -467,14 +467,14 @@ export function TunnelView({
             <SwitchRow
               id="switch-killswitch"
               label="Strict Network Kill Switch"
-              description="Drop all outbound packets immediately if the encrypted tunnel drops or rekeys."
+              description="Requires native OS firewall or Always-on VPN integration; this browser UI cannot block system traffic."
               checked={settings.killSwitch}
               onToggle={() => onUpdateSettings({ killSwitch: !settings.killSwitch })}
             />
             <SwitchRow
               id="switch-dns-shield"
               label="DNS & IPv6 Leak Shield"
-              description="Force all DNS resolution through encrypted RAM-only tunnel resolvers (10.64.0.1)."
+              description="Requires verified tunnel DNS routes and OS-level IPv6 enforcement; a UI selection alone does not prevent leaks."
               checked={settings.dnsLeakShield}
               onToggle={() => onUpdateSettings({ dnsLeakShield: !settings.dnsLeakShield })}
             />
@@ -489,11 +489,11 @@ export function TunnelView({
             <div className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-slate-600 dark:text-slate-400" />
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                No-Logs Ephemeral Identity
+                Client Key Material (Preview)
               </h2>
             </div>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              Keys are generated locally in memory via Web Crypto and never written to persistent storage or server disks.
+              Keys are generated locally via Web Crypto when supported; they are not installed into a live tunnel or verified against a provisioned peer.
             </p>
 
             <dl className="mt-4 space-y-3 border-t border-slate-100 pt-4 text-xs dark:border-slate-800">
@@ -518,7 +518,7 @@ export function TunnelView({
               <div className="flex items-center justify-between gap-3">
                 <dt className="text-slate-500 dark:text-slate-400">Server Storage</dt>
                 <dd className="font-medium text-emerald-700 dark:text-emerald-400">
-                  RAM-Only Diskless
+                  Unverified / Not Configured
                 </dd>
               </div>
             </dl>

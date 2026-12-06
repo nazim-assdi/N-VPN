@@ -12,7 +12,7 @@ macOS and iOS builds are intentionally not part of this release pipeline.
 
 ## Runtime prerequisites
 
-**Windows:** Install the official WireGuard for Windows application first. N-VPN uses its signed tunnel service, Wintun driver and Windows Filtering Platform firewall. Connecting or enabling Auto-connect requires Windows administrator approval. The N-VPN installer itself is unsigned and may trigger SmartScreen.
+**Windows:** The N-VPN EXE installer includes the official WireGuard for Windows 1.1.1 MSI. It verifies the MSI signature in CI and silently installs the signed tunnel service and Wintun driver if WireGuard is not already present. Connecting or enabling Auto-connect requires Windows administrator approval. The N-VPN installer itself is unsigned and may trigger SmartScreen.
 
 **Linux:** The DEB declares `wireguard-tools`, `nftables`, `policykit-1` and `resolvconf` as dependencies. AppImage users must install those packages from their distribution repositories before enabling a system tunnel.
 

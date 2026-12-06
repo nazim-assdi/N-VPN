@@ -1,0 +1,13 @@
+server:
+  interface: 10.64.0.1
+  port: 53
+  do-ip4: yes
+  do-ip6: no
+  access-control: 10.64.0.0/16 allow
+  access-control: 0.0.0.0/0 refuse
+  hide-identity: yes
+  hide-version: yes
+  qname-minimisation: yes
+  harden-dnssec-stripped: yes
+  use-syslog: no
+  verbosity: 0

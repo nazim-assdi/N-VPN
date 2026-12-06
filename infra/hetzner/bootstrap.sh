@@ -12,7 +12,7 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y wireguard-tools nftables unbound curl jq ca-certificates
+apt-get install -y wireguard-tools nftables unbound unbound-host curl jq ca-certificates
 
 WAN_IF="$(ip -4 route show default | awk 'NR == 1 { for (i=1; i<=NF; i++) if ($i == "dev") { print $(i+1); exit } }')"
 if [[ -z "$WAN_IF" || ! "$WAN_IF" =~ ^[a-zA-Z0-9_.-]{1,15}$ ]]; then

@@ -49,6 +49,16 @@ func TestLoopbackBindingRequired(t *testing.T) {
 	if _,err:=New(cfg,nil); err == nil { t.Fatal("non-loopback binding must be rejected") }
 }
 
+func TestClientIPv6AddressDerivesInsideULAClientPool(t *testing.T) {
+	address, err := allocateClientIPv6Address("10.64.0.2")
+	if err != nil || address != "fd64:64::2/128" {
+		t.Fatalf("unexpected IPv6 client address %q, err=%v", address, err)
+	}
+	if !validClientIPv6Address(address) || validClientIPv6Address("2001:db8::2/128") {
+		t.Fatal("IPv6 client address pool validation failed")
+	}
+}
+
 func TestAddressAllocationSkipsReservedDNSAndExistingClients(t *testing.T) {
 	a,err:=New(testConfig(t),nil); if err!=nil { t.Fatal(err) }
 	first,err:=a.allocateAddress(); if err!=nil { t.Fatal(err) }
@@ -109,13 +119,13 @@ func TestCheckReadyRequiresRosenpassPSKAndFreshExitHandshake(t *testing.T) {
 		if binary == "wg" && len(args) >= 3 && args[2] == "latest-handshakes" {
 			return []byte(cfg.ExitPeerPublicKey + "\t" + strconv.FormatInt(now, 10) + "\n"), nil
 		}
-if binary == "ip" {
+		if binary == "ip" {
 			if len(args) > 0 && args[0] == "-6" && len(args) > 1 && args[1] == "rule" {
 				return []byte("100: from fd64:64::/64 lookup 100\n"), nil
 			}
 			return []byte("default dev wg-exit scope link\n"), nil
 		}
-if binary == "nft" {
+		if binary == "nft" {
 			return []byte("table inet nvpn_entry {\n chain forward { type filter hook forward priority -10;\n iifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\n iifname \"wg-client\" oifname \"wg-exit\" ip6 saddr fd64:64::/64 counter accept\n iifname \"wg-client\" counter drop\n }\n}\n"), nil
 		}
 		return []byte("configured\n"), nil
@@ -123,7 +133,7 @@ if binary == "nft" {
 	api, err := New(cfg, runner)
 	if err != nil { t.Fatal(err) }
 	if err := api.checkReady(context.Background()); err != nil {
-		t.Fatalf("valid two-hop node should be ready: %v", err)
+		t.Fatalf("valid dual-stack two-hop node should be ready: %v", err)
 	}
 
 	staleRunner := func(_ context.Context, binary string, args ...string) ([]byte, error) {
@@ -134,10 +144,13 @@ if binary == "nft" {
 			return []byte(cfg.ExitPeerPublicKey + "\t0\n"), nil
 		}
 		if binary == "ip" {
+			if len(args) > 0 && args[0] == "-6" && len(args) > 1 && args[1] == "rule" {
+				return []byte("100: from fd64:64::/64 lookup 100\n"), nil
+			}
 			return []byte("default dev wg-exit scope link\n"), nil
 		}
 		if binary == "nft" {
-			return []byte("table inet nvpn_entry {\n chain forward { type filter hook forward priority -10;\n iifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\n iifname \"wg-client\" counter drop\n }\n}\n"), nil
+			return []byte("table inet nvpn_entry {\n chain forward { type filter hook forward priority -10;\n iifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\n iifname \"wg-client\" oifname \"wg-exit\" ip6 saddr fd64:64::/64 counter accept\n iifname \"wg-client\" counter drop\n }\n}\n"), nil
 		}
 		return []byte("configured\n"), nil
 	}
@@ -147,7 +160,6 @@ if binary == "nft" {
 		t.Fatal("node with no recent Entry-to-Exit handshake must not be ready")
 	}
 }
-
 func TestRouteReadinessRequiresExitDevice(t *testing.T) {
 	if !hasDefaultRoute([]byte("default dev wg-exit scope link\n"), "wg-exit") {
 		t.Fatal("expected the Exit default route to pass")
@@ -160,17 +172,20 @@ func TestRouteReadinessRequiresExitDevice(t *testing.T) {
 	}
 }
 
-func TestFirewallReadinessRequiresClientAllowAndDropGuard(t *testing.T) {
-	secure := []byte("chain forward { type filter hook forward priority -10;\niifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\niifname \"wg-client\" counter drop\n}")
+func TestFirewallReadinessRequiresDualStackAllowAndDropGuard(t *testing.T) {
+	secure := []byte("chain forward { type filter hook forward priority -10;\niifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\niifname \"wg-client\" oifname \"wg-exit\" ip6 saddr fd64:64::/64 counter accept\niifname \"wg-client\" counter drop\n}")
 	if !hasEntryFirewallGuard(secure, "wg-client", "wg-exit") {
-		t.Fatal("expected Entry firewall allow/drop guard")
+		t.Fatal("expected Entry IPv4/IPv6 firewall allow rules and fail-closed drop guard")
 	}
-	open := []byte("chain forward { type filter hook forward priority -10;\niifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\n}")
+	open := []byte("chain forward { type filter hook forward priority -10;\niifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\niifname \"wg-client\" oifname \"wg-exit\" ip6 saddr fd64:64::/64 counter accept\n}")
 	if hasEntryFirewallGuard(open, "wg-client", "wg-exit") {
 		t.Fatal("missing client fail-closed drop rule must not pass readiness")
 	}
+	ipv4Only := []byte("chain forward { type filter hook forward priority -10;\niifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\niifname \"wg-client\" counter drop\n}")
+	if hasEntryFirewallGuard(ipv4Only, "wg-client", "wg-exit") {
+		t.Fatal("IPv4-only firewall must not pass dual-stack readiness")
+	}
 }
-
 func TestRestorePeersRejectsSymlinkedPSKFiles(t *testing.T) {
 	cfg := testConfig(t)
 	if err := os.MkdirAll(cfg.PSKDirectory, 0700); err != nil { t.Fatal(err) }

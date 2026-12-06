@@ -70,16 +70,16 @@ final class NVPNModel: ObservableObject {
             }
             let config = """
             [Interface]
-            PrivateKey = (privateKey.base64Key)
-            Address = (profile.clientAddress)
-            DNS = (profile.dns)
-            MTU = (profile.mtu)
+            PrivateKey = \(privateKey.base64Key)
+            Address = \(profile.clientAddress)
+            DNS = \(profile.dns)
+            MTU = \(profile.mtu)
 
             [Peer]
-            PublicKey = (profile.serverPublicKey)
-            PresharedKey = (profile.presharedKey)
+            PublicKey = \(profile.serverPublicKey)
+            PresharedKey = \(profile.presharedKey)
             AllowedIPs = 0.0.0.0/0, ::/0
-            Endpoint = (profile.endpoint)
+            Endpoint = \(profile.endpoint)
             PersistentKeepalive = 25
             """
             _ = try TunnelConfiguration(fromWgQuickConfig: config, called: "N-VPN")
@@ -117,7 +117,7 @@ final class NVPNModel: ObservableObject {
 
     private static func fingerprint(_ value: String) -> String {
         let prefix = String(value.prefix(18))
-        return "WireGuard public key · (prefix)…"
+        return "WireGuard public key · \(prefix)…"
     }
 
     private func validEndpoint(_ value: String) -> Bool {

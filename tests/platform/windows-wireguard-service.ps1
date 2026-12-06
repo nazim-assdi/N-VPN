@@ -112,8 +112,14 @@ try {
     }
     Write-Host "PASS - official WireGuard installer has a valid Authenticode signature"
 
-    & "$env:SystemRoot\System32\msiexec.exe" /i $msiPath /qn /norestart
-    $installExit = $LASTEXITCODE
+    if (-not (Test-Path $msiPath)) { throw "Downloaded WireGuard MSI is missing: $msiPath" }
+    $msiInfo = Get-Item -LiteralPath $msiPath
+    if ($msiInfo.Length -lt 1000000) { throw "Downloaded WireGuard MSI is unexpectedly small ($($msiInfo.Length) bytes)." }
+    $quotedMsiPath = '"' + $msiPath + '"'
+    $msiArguments = "/i $quotedMsiPath /qn /norestart"
+    $installProcess = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList $msiArguments -Wait -PassThru
+    $installExit = $installProcess.ExitCode
+    Write-Host "WireGuard MSI size: $($msiInfo.Length) bytes; installer exit code: $installExit"
     if ($installExit -notin @(0, 3010)) {
         throw "WireGuard MSI installation failed with exit code $installExit."
     }

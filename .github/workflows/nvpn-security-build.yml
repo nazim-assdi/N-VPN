@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
     paths:
+      - "src/**"
+      - "package.json"
+      - "index.html"
+      - "vite.config.ts"
+      - "tsconfig.json"
       - "backend/**"
       - "android/**"
       - "infra/**"
@@ -49,6 +54,26 @@ jobs:
       - name: Build
         working-directory: backend
         run: go build -trimpath -ldflags="-s -w" ./cmd/nvpn-node
+
+  web:
+    name: Web control panel checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript check
+        run: npm run lint
+      - name: Core tests
+        run: npm test
+      - name: Production web build
+        run: npm run build
 
   android:
     name: Android WireGuard client build

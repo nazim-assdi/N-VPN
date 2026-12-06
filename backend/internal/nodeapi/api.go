@@ -211,6 +211,7 @@ func (a *API) checkReady(ctx context.Context) error {
 		{"wg", []string{"show", a.cfg.ExitInterface, "latest-handshakes"}},
 		{"systemctl", []string{"is-active", "--quiet", a.cfg.RosenpassUnit}},
 		{"ip", []string{"route", "show", "table", "100", "default", "dev", a.cfg.ExitInterface}},
+		{"ip", []string{"rule", "show"}},
 		{"ip", []string{"-6", "route", "show", "table", "100", "default", "dev", a.cfg.ExitInterface}},
 		{"ip", []string{"-6", "rule", "show"}},
 		{"nft", []string{"list", "table", "inet", "nvpn_entry"}},
@@ -247,6 +248,14 @@ func (a *API) checkReady(ctx context.Context) error {
 			continue
 		}
 		if index == 6 {
+			ready := hasIPv4SourceRule(output)
+			clear(output)
+			if !ready {
+				return errors.New("Entry IPv4 client source-policy rule is missing")
+			}
+			continue
+		}
+		if index == 7 {
 			ready := hasDefaultRoute(output, a.cfg.ExitInterface)
 			clear(output)
 			if !ready {
@@ -254,7 +263,7 @@ func (a *API) checkReady(ctx context.Context) error {
 			}
 			continue
 		}
-		if index == 7 {
+		if index == 8 {
 			ready := hasIPv6SourceRule(output)
 			clear(output)
 			if !ready {
@@ -262,7 +271,7 @@ func (a *API) checkReady(ctx context.Context) error {
 			}
 			continue
 		}
-		if index == 8 {
+		if index == 9 {
 			ready := hasEntryFirewallGuard(output, a.cfg.InterfaceName, a.cfg.ExitInterface)
 			clear(output)
 			if !ready {
@@ -582,6 +591,16 @@ func (a *API) RestorePeers(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+func hasIPv4SourceRule(output []byte) bool {
+	for _, line := range strings.Split(string(output), "\n") {
+		if strings.Contains(line, "10.64.0.0/16") &&
+			(strings.Contains(line, "lookup 100") || strings.Contains(line, "table 100")) {
+			return true
+		}
+	}
+	return false
 }
 
 func hasIPv6SourceRule(output []byte) bool {

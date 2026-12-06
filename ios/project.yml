@@ -40,7 +40,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: ios/PacketTunnel/PacketTunnel.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES
         LIBRARY_SEARCH_PATHS: "$(inherited) $(BUILT_PRODUCTS_DIR)"
-        SWIFT_VERSION: "5.9"
+        SWIFT_VERSION: "5.0"
         IPHONEOS_DEPLOYMENT_TARGET: "16.0"
   NVPNiOS:
     type: application
@@ -59,7 +59,7 @@ targets:
         INFOPLIST_KEY_NVPNKeychainGroup: "$(AppIdentifierPrefix)com.ntech.nvpn.shared"
         CODE_SIGN_ENTITLEMENTS: ios/App/NVPN.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
-        SWIFT_VERSION: "5.9"
+        SWIFT_VERSION: "5.0"
         IPHONEOS_DEPLOYMENT_TARGET: "16.0"
         LIBRARY_SEARCH_PATHS: "$(inherited) $(BUILT_PRODUCTS_DIR)"
   WireGuardGoBridgeMac:
@@ -91,7 +91,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: ios/PacketTunnel/PacketTunnel-mac.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES
         LIBRARY_SEARCH_PATHS: "$(inherited) $(BUILT_PRODUCTS_DIR)"
-        SWIFT_VERSION: "5.9"
+        SWIFT_VERSION: "5.0"
         MACOSX_DEPLOYMENT_TARGET: "13.0"
   NVPNMac:
     type: application
@@ -109,6 +109,6 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_NVPNKeychainGroup: "$(AppIdentifierPrefix)com.ntech.nvpn.shared"
         CODE_SIGN_ENTITLEMENTS: ios/App/NVPN-mac.entitlements
-        SWIFT_VERSION: "5.9"
+        SWIFT_VERSION: "5.0"
         MACOSX_DEPLOYMENT_TARGET: "13.0"
         LIBRARY_SEARCH_PATHS: "$(inherited) $(BUILT_PRODUCTS_DIR)"

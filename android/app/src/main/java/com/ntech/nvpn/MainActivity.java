@@ -391,11 +391,11 @@ public final class MainActivity extends Activity {
     }
 
     private static boolean isValidEndpoint(String endpoint) {
-        if (endpoint == null || endpoint.length() > 260 || endpoint.indexOf('\\n') >= 0 || endpoint.indexOf('\\r') >= 0) {
+        if (endpoint == null || endpoint.length() > 260 || endpoint.indexOf('\n') >= 0 || endpoint.indexOf('\r') >= 0) {
             return false;
         }
         java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("^(?:\\\\[[0-9A-Fa-f:]+\\\\]|[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?):([1-9][0-9]{0,4})$")
+                .compile("^(?:\\[[0-9A-Fa-f:]+\\]|[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?):([1-9][0-9]{0,4})$")
                 .matcher(endpoint);
         if (!matcher.matches()) return false;
         int separator = endpoint.lastIndexOf(':');

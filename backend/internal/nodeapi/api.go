@@ -40,11 +40,12 @@ type Config struct {
 }
 
 type Client struct {
-	PublicKey string    `json:"publicKey"`
-	Address   string    `json:"address"`
-	Name      string    `json:"name"`
-	CreatedAt time.Time `json:"createdAt"`
-	PSKPath   string    `json:"pskPath,omitempty"`
+	PublicKey  string    `json:"publicKey"`
+	Address    string    `json:"address"`
+	IPv6Address string   `json:"ipv6Address"`
+	Name       string    `json:"name"`
+	CreatedAt  time.Time `json:"createdAt"`
+	PSKPath    string    `json:"pskPath,omitempty"`
 }
 
 type state struct {
@@ -57,9 +58,10 @@ type CreateClientRequest struct {
 }
 
 type ClientProfile struct {
-	ClientPublicKey string   `json:"clientPublicKey"`
-	ClientAddress   string   `json:"clientAddress"`
-	DNS             string   `json:"dns"`
+	ClientPublicKey   string   `json:"clientPublicKey"`
+	ClientAddress     string   `json:"clientAddress"`
+	ClientIPv6Address string   `json:"clientIPv6Address"`
+	DNS               string   `json:"dns"`
 	Endpoint        string   `json:"endpoint"`
 	ServerPublicKey string   `json:"serverPublicKey"`
 	PresharedKey    string   `json:"presharedKey"`
@@ -209,6 +211,8 @@ func (a *API) checkReady(ctx context.Context) error {
 		{"wg", []string{"show", a.cfg.ExitInterface, "latest-handshakes"}},
 		{"systemctl", []string{"is-active", "--quiet", a.cfg.RosenpassUnit}},
 		{"ip", []string{"route", "show", "table", "100", "default", "dev", a.cfg.ExitInterface}},
+		{"ip", []string{"-6", "route", "show", "table", "100", "default", "dev", a.cfg.ExitInterface}},
+		{"ip", []string{"-6", "rule", "show"}},
 		{"nft", []string{"list", "table", "inet", "nvpn_entry"}},
 	}
 	for index, item := range checks {
@@ -243,6 +247,22 @@ func (a *API) checkReady(ctx context.Context) error {
 			continue
 		}
 		if index == 6 {
+			ready := hasDefaultRoute(output, a.cfg.ExitInterface)
+			clear(output)
+			if !ready {
+				return errors.New("Entry IPv6 policy table has no default route through the Exit tunnel")
+			}
+			continue
+		}
+		if index == 7 {
+			ready := hasIPv6SourceRule(output)
+			clear(output)
+			if !ready {
+				return errors.New("Entry IPv6 client source-policy rule is missing")
+			}
+			continue
+		}
+		if index == 8 {
 			ready := hasEntryFirewallGuard(output, a.cfg.InterfaceName, a.cfg.ExitInterface)
 			clear(output)
 			if !ready {
@@ -277,21 +297,28 @@ func hasEntryFirewallGuard(output []byte, clientInterface, exitInterface string)
 	if !strings.Contains(text, "chain forward") || !strings.Contains(text, "hook forward") {
 		return false
 	}
-	allowRule := false
+	allowIPv4Rule := false
+	allowIPv6Rule := false
 	dropRule := false
 	for _, line := range strings.Split(text, "\n") {
 		if strings.Contains(line, "iifname \""+clientInterface+"\"") &&
 			strings.Contains(line, "oifname \""+exitInterface+"\"") &&
 			strings.Contains(line, "ip saddr 10.64.0.0/16") &&
 			strings.Contains(line, "accept") {
-			allowRule = true
+			allowIPv4Rule = true
+		}
+		if strings.Contains(line, "iifname \""+clientInterface+"\"") &&
+			strings.Contains(line, "oifname \""+exitInterface+"\"") &&
+			strings.Contains(line, "ip6 saddr fd64:64::/64") &&
+			strings.Contains(line, "accept") {
+			allowIPv6Rule = true
 		}
 		if strings.Contains(line, "iifname \""+clientInterface+"\"") &&
 			strings.Contains(line, "drop") {
 			dropRule = true
 		}
 	}
-	return allowRule && dropRule
+	return allowIPv4Rule && allowIPv6Rule && dropRule
 }
 
 func hasPeerPresharedKey(output []byte, peerPublicKey string) bool {
@@ -381,6 +408,11 @@ func (a *API) createClient(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, "no free client addresses")
 		return
 	}
+	ipv6Address, err := allocateClientIPv6Address(address)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "could not allocate a client IPv6 address")
+		return
+	}
 	psk := make([]byte, 32)
 	if _, err := rand.Read(psk); err != nil {
 		writeError(w, http.StatusInternalServerError, "secure random generation failed")
@@ -400,7 +432,7 @@ func (a *API) createClient(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if _, err := a.run(r.Context(), "wg", "set", a.cfg.InterfaceName,
-		"peer", publicKey, "preshared-key", pskPath, "allowed-ips", address+"/32"); err != nil {
+		"peer", publicKey, "preshared-key", pskPath, "allowed-ips", address+"/32,"+ipv6Address); err != nil {
 		_ = os.Remove(pskPath)
 		writeError(w, http.StatusServiceUnavailable, "WireGuard rejected the peer configuration")
 		return
@@ -408,8 +440,9 @@ func (a *API) createClient(w http.ResponseWriter, r *http.Request) {
 
 	client := Client{
 		PublicKey: publicKey,
-		Address:   address,
-		Name:      req.Name,
+		Address:    address,
+		IPv6Address: ipv6Address,
+		Name:       req.Name,
 		CreatedAt: time.Now().UTC(),
 		PSKPath:   pskPath,
 	}
@@ -424,8 +457,9 @@ func (a *API) createClient(w http.ResponseWriter, r *http.Request) {
 
 	profile := ClientProfile{
 		ClientPublicKey: publicKey,
-		ClientAddress:   address + "/32",
-		DNS:             a.cfg.DNSAddress,
+		ClientAddress:     address + "/32",
+		ClientIPv6Address: ipv6Address,
+		DNS:               a.cfg.DNSAddress,
 		Endpoint:        a.cfg.PublicEndpoint,
 		ServerPublicKey: serverPublicKey,
 		PresharedKey:    pskText,
@@ -442,13 +476,14 @@ func (a *API) listClients(w http.ResponseWriter, _ *http.Request) {
 	defer a.mu.Unlock()
 	type safeClient struct {
 		PublicKey string    `json:"publicKey"`
-		Address   string    `json:"address"`
-		Name      string    `json:"name"`
+		Address    string    `json:"address"`
+		IPv6Address string   `json:"ipv6Address"`
+		Name       string    `json:"name"`
 		CreatedAt time.Time `json:"createdAt"`
 	}
 	out := make([]safeClient, 0, len(a.state.Clients))
 	for _, client := range a.state.Clients {
-		out = append(out, safeClient{client.PublicKey, client.Address, client.Name, client.CreatedAt})
+		out = append(out, safeClient{client.PublicKey, client.Address, client.IPv6Address, client.Name, client.CreatedAt})
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -483,7 +518,7 @@ func (a *API) deleteClient(w http.ResponseWriter, r *http.Request) {
 		copy(a.state.Clients[index+1:], a.state.Clients[index:])
 		a.state.Clients[index] = client
 		_, rollbackErr := a.run(r.Context(), "wg", "set", a.cfg.InterfaceName, "peer", publicKey,
-			"preshared-key", client.PSKPath, "allowed-ips", client.Address+"/32")
+			"preshared-key", client.PSKPath, "allowed-ips", client.Address+"/32,"+client.IPv6Address)
 		if rollbackErr != nil {
 			writeError(w, http.StatusInternalServerError, "state update failed and WireGuard peer rollback failed; operator repair is required")
 			return
@@ -532,11 +567,43 @@ func (a *API) RestorePeers(ctx context.Context) error {
 			return errors.New("runtime peer state contains an invalid client address")
 		}
 		if _, err := a.run(ctx, "wg", "set", a.cfg.InterfaceName, "peer", client.PublicKey,
-			"preshared-key", client.PSKPath, "allowed-ips", client.Address+"/32"); err != nil {
+			"preshared-key", client.PSKPath, "allowed-ips", client.Address+"/32,"+client.IPv6Address); err != nil {
 			return errors.New("failed to restore a runtime WireGuard peer")
 		}
 	}
 	return nil
+}
+
+func hasIPv6SourceRule(output []byte) bool {
+	for _, line := range strings.Split(string(output), "\n") {
+		if strings.Contains(line, "fd64:64::/64") &&
+			(strings.Contains(line, "lookup 100") || strings.Contains(line, "table 100")) {
+			return true
+		}
+	}
+	return false
+}
+
+func allocateClientIPv6Address(ipv4Address string) (string, error) {
+	ip := net.ParseIP(ipv4Address).To4()
+	if ip == nil {
+		return "", errors.New("invalid IPv4 client address")
+	}
+	host := uint16(ip[2])<<8 | uint16(ip[3])
+	if host < 2 {
+		return "", errors.New("reserved IPv6 client identifier")
+	}
+	return fmt.Sprintf("fd64:64::%x/128", host), nil
+}
+
+func validClientIPv6Address(address string) bool {
+	ip, network, err := net.ParseCIDR(address)
+	if err != nil || ip.To4() != nil || ip.To16() == nil {
+		return false
+	}
+	ones, bits := network.Mask.Size()
+	_, pool, _ := net.ParseCIDR("fd64:64::/64")
+	return bits == 128 && ones == 128 && pool.Contains(ip)
 }
 
 func (a *API) clientNetwork() *net.IPNet {

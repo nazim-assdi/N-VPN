@@ -265,7 +265,7 @@ def provision(args: argparse.Namespace) -> dict[str, Any]:
         if server is None:
             payload = {
                 "name": "nvpn-" + location_id,
-                "server_type": args.server_type,
+                "server_type": (location["recommendedServerType"] if args.server_type == "auto" else args.server_type),
                 "image": "ubuntu-24.04",
                 "location": location_id,
                 "ssh_keys": [ssh_key_id],
@@ -300,7 +300,7 @@ def provision(args: argparse.Namespace) -> dict[str, Any]:
             "provider": "Hetzner Cloud",
             "serverId": server_id,
             "serverName": latest.get("name", "nvpn-" + location_id),
-            "serverType": args.server_type,
+            "serverType": latest.get("server_type", {}).get("name", (location["recommendedServerType"] if args.server_type == "auto" else args.server_type)),
             "publicIPv4": ipv4,
             "publicIPv6": ipv6,
             "endpoint": f"{ipv4}:51820" if ipv4 else None,
@@ -319,7 +319,7 @@ def provision(args: argparse.Namespace) -> dict[str, Any]:
 def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Provision real N-VPN WireGuard gateways on Hetzner Cloud.")
     parser.add_argument("--location", choices=[*LOCATIONS.keys(), "all"], default="sin")
-    parser.add_argument("--server-type", default="cpx22")
+    parser.add_argument("--server-type", default="auto")
     parser.add_argument("--confirm", default="NO")
     parser.add_argument("--output", default="artifacts/nvpn-location-registry.json")
     parser.add_argument("--dry-run", action="store_true")
@@ -327,13 +327,14 @@ def make_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     args = make_parser().parse_args()
-    if not re.fullmatch(r"[a-z0-9]{2,16}", args.server_type):
+    if args.server_type != "auto" and not re.fullmatch(r"[a-z0-9]{2,16}", args.server_type):
         print("Invalid Hetzner server type name.", file=sys.stderr)
         return 2
     if args.dry_run:
         selected = LOCATIONS.values() if args.location == "all" else [LOCATIONS[args.location]]
         for item in selected:
-            print(f"PLAN {item['id']}: {item['city']}, {item['country']} ({args.server_type})")
+            server_type = item["recommendedServerType"] if args.server_type == "auto" else args.server_type
+            print(f"PLAN {item['id']}: {item['city']}, {item['country']} ({server_type})")
         print("Dry run only: no API requests and no billable resources created.")
         return 0
     try:

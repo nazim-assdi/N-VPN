@@ -151,7 +151,7 @@ export function BridgesSecurityView({
                       {meta.name}
                     </span>
                     <span className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                      · +{meta.overheadMs} ms
+                      · preview
                     </span>
                   </div>
                   <p className="mt-1 pl-5 text-xs text-slate-500 dark:text-slate-400">
@@ -163,7 +163,7 @@ export function BridgesSecurityView({
                     selected ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
                   }`}
                 >
-                  {selected ? 'Active Transport' : 'Select'}
+                  {selected ? 'Selected Preview' : 'Select'}
                 </span>
               </button>
             );

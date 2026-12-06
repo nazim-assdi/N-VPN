@@ -1,4 +1,5 @@
 import type { KeyMaterial } from './crypto';
+import { DEPLOYMENT_STATUS } from './deploymentStatus';
 import type { VpnServer } from './servers';
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected';
@@ -95,31 +96,31 @@ export const OBFUSCATION_META: Record<
   none: {
     name: 'Direct WireGuard',
     shortLabel: 'Standard',
-    summary: 'Minimal overhead UDP kernel tunnel for unrestricted networks.',
+    summary: 'Direct WireGuard transport preview; this browser panel does not create a live tunnel.',
     overheadMs: 0,
   },
   amneziawg: {
     name: 'AmneziaWG (DPI Scramble)',
     shortLabel: 'AmneziaWG',
-    summary: 'Randomizes handshake headers and packet padding to defeat deep-packet inspection.',
+    summary: 'Requires a compatible AmneziaWG client and server build with matching parameters.',
     overheadMs: 4,
   },
   obfs4: {
     name: 'obfs4 Pluggable Bridge',
     shortLabel: 'obfs4',
-    summary: 'Turns tunnel traffic into uniform random noise indistinguishable from entropy.',
+    summary: 'Requires an obfs4 pluggable transport running on both the client and server; not provisioned here.',
     overheadMs: 11,
   },
   shadowsocks2022: {
     name: 'Shadowsocks-2022 AEAD',
     shortLabel: 'SS-2022',
-    summary: 'BLAKE3-authenticated proxy encapsulation tuned for high-throughput firewall bypass.',
+    summary: 'Requires a provisioned Shadowsocks-2022 proxy and matching authenticated credentials.',
     overheadMs: 8,
   },
   webtunnel: {
     name: 'WebTunnel (HTTPS Mimicry)',
     shortLabel: 'WebTunnel',
-    summary: 'Camouflages VPN packets inside standard TLS 1.3 HTTPS WebSocket streams on port 443.',
+    summary: 'Requires a provisioned WebTunnel service and its authenticated TLS endpoint.',
     overheadMs: 14,
   },
 };
@@ -234,6 +235,9 @@ export function buildWireGuardConfig(params: {
   activeBridge?: BridgeRelay;
 }): string {
   const { entryServer, exitServer, settings, keys, activeBridge } = params;
+  if (!DEPLOYMENT_STATUS.vpnBackendConfigured || !DEPLOYMENT_STATUS.serverRegistryProvisioned) {
+    throw new Error('Profile export is disabled until a production VPN backend and authenticated server registry are provisioned.');
+  }
   if (settings.doubleEncryption) {
     throw new Error('Multi-hop profile export is disabled until two real relay peers and forwarding rules are provisioned.');
   }
@@ -243,7 +247,7 @@ export function buildWireGuardConfig(params: {
 
   const lines: string[] = [
     `# PREVIEW ONLY — sample server registry; do not import as a production profile`,
-    `# Route: ${settings.doubleEncryption ? `${entryServer.city} -> ${exitServer.city} (Double-Encryption Multi-Hop)` : `${exitServer.city} (Single-Hop)`}`,
+    `# Route selection preview: ${settings.doubleEncryption ? `${entryServer.city} -> ${exitServer.city} (two-hop)` : `${exitServer.city} (single-hop)`}`,
     `# Obfuscation: ${OBFUSCATION_META[settings.obfuscation].name}`,
     ``,
     `[Interface]`,
@@ -300,6 +304,9 @@ export function buildOpenVpnBridgeConfig(params: {
   activeBridge?: BridgeRelay;
 }): string {
   const { entryServer, exitServer, settings, activeBridge } = params;
+  if (!DEPLOYMENT_STATUS.vpnBackendConfigured || !DEPLOYMENT_STATUS.serverRegistryProvisioned) {
+    throw new Error('OpenVPN profile export is disabled until production server endpoints, CA certificates and bridge credentials are provisioned.');
+  }
   const target = settings.doubleEncryption ? entryServer : exitServer;
   const bridgeEndpoint = activeBridge ? activeBridge.endpoint : `${target.endpointHost}:${target.obfsPort}`;
   const [host, port] = bridgeEndpoint.split(':');

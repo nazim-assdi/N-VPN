@@ -230,6 +230,23 @@ func (a *API) checkReady(ctx context.Context) error {
 			if !ready {
 				return errors.New("Entry-to-Exit WireGuard handshake is missing or stale")
 			}
+			continue
+		}
+		if index == 5 {
+			ready := hasDefaultRoute(output, a.cfg.ExitInterface)
+			clear(output)
+			if !ready {
+				return errors.New("Entry policy table has no default route through the Exit tunnel")
+			}
+			continue
+		}
+		if index == 6 {
+			ready := hasEntryFirewallGuard(output, a.cfg.InterfaceName, a.cfg.ExitInterface)
+			clear(output)
+			if !ready {
+				return errors.New("Entry firewall allow/drop rules are missing or incomplete")
+			}
+			continue
 		}
 		clear(output)
 	}
@@ -238,6 +255,30 @@ func (a *API) checkReady(ctx context.Context) error {
 
 // wg prints one line per peer as: public-key preshared-key.
 // The output is parsed only in memory and is never logged or returned.
+func hasDefaultRoute(output []byte, exitInterface string) bool {
+	for _, line := range strings.Split(string(output), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 3 || fields[0] != "default" {
+			continue
+		}
+		for i := 1; i+1 < len(fields); i++ {
+			if fields[i] == "dev" && fields[i+1] == exitInterface {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func hasEntryFirewallGuard(output []byte, clientInterface, exitInterface string) bool {
+	text := string(output)
+	return strings.Contains(text, "chain forward") &&
+		strings.Contains(text, "iifname \""+clientInterface+"\"") &&
+		strings.Contains(text, "oifname \""+exitInterface+"\"") &&
+		strings.Contains(text, "counter") &&
+		strings.Contains(text, "drop")
+}
+
 func hasPeerPresharedKey(output []byte, peerPublicKey string) bool {
 	for _, line := range strings.Split(string(output), "\n") {
 		fields := strings.Fields(line)

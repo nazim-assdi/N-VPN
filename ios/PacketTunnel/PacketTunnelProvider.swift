@@ -8,10 +8,23 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
 
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
-        guard let rawConfig = try? SecureTunnelStore.load(account: "wg-profile"),
-              let rawConfig,
-              let tunnelConfiguration = try? TunnelConfiguration(fromWgQuickConfig: rawConfig, called: "N-VPN") else {
-            completionHandler(PacketTunnelError.profileUnavailable)
+        let rawConfig: String
+        do {
+            guard let stored = try SecureTunnelStore.load(account: "wg-profile") else {
+                completionHandler(PacketTunnelError.profileUnavailable)
+                return
+            }
+            rawConfig = stored
+        } catch {
+            completionHandler(error)
+            return
+        }
+
+        let tunnelConfiguration: TunnelConfiguration
+        do {
+            tunnelConfiguration = try TunnelConfiguration(fromWgQuickConfig: rawConfig, called: "N-VPN")
+        } catch {
+            completionHandler(error)
             return
         }
 

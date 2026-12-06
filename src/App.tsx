@@ -31,15 +31,6 @@ import {
 
 type NavTab = 'tunnel' | 'locations' | 'bridges' | 'devices';
 
-const INITIAL_KEYS: KeyMaterial = {
-  privateKey: 'cG1lWXh5b25wUXJzdHV2d3h5ejAxMjM0NTY3ODlhYmM=',
-  publicKey: 'vE9kLmN2pQ5rT8wX1yB4cD7fH0jM3nP6sU9xA2eG5kQ=',
-  preSharedKey: 'dW5wUXJzdHV2d3h5ejAxMjM0NTY3ODlhYmNkZWZnaGk=',
-  keyFingerprint: 'SHA256:9f2c:4a18:7d3e:01b5:c48a:e912',
-  generatedAtIso: '2026-12-05T00:00:00.000Z',
-  algorithm: 'Curve25519 + 256-bit PQ-PSK',
-};
-
 const NAV_ITEMS: { id: NavTab; label: string; breadcrumb: string; icon: typeof Shield }[] = [
   { id: 'tunnel', label: 'Tunnel', breadcrumb: 'Tunnel / Control Center', icon: Shield },
   { id: 'locations', label: 'Locations', breadcrumb: 'Locations / Global Country Directory', icon: Globe },

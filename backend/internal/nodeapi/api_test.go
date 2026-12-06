@@ -158,11 +158,11 @@ func TestRouteReadinessRequiresExitDevice(t *testing.T) {
 }
 
 func TestFirewallReadinessRequiresClientAllowAndDropGuard(t *testing.T) {
-	secure := []byte("chain forward { iifname \"wg-client\" oifname \"wg-exit\" counter accept; iifname \"wg-client\" counter drop; }")
+	secure := []byte("chain forward {\\niifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\\niifname \"wg-client\" counter drop\\n}")
 	if !hasEntryFirewallGuard(secure, "wg-client", "wg-exit") {
 		t.Fatal("expected Entry firewall allow/drop guard")
 	}
-	open := []byte("chain forward { iifname \"wg-client\" oifname \"wg-exit\" counter accept; }")
+	open := []byte("chain forward {\\niifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\\n}")
 	if hasEntryFirewallGuard(open, "wg-client", "wg-exit") {
 		t.Fatal("missing client fail-closed drop rule must not pass readiness")
 	}

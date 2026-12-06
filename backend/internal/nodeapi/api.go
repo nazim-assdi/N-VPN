@@ -270,7 +270,7 @@ func (a *API) checkReady(ctx context.Context) error {
 	}
 	for index, item := range checks {
 		checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
-		_, err := a.run(checkCtx, item.binary, item.args...)
+		out, err := a.run(checkCtx, item.binary, item.args...)
 		cancel()
 		if err != nil { return fmt.Errorf("%s readiness check failed", item.binary) }
 		if index == 2 {
@@ -287,7 +287,7 @@ func (a *API) checkReady(ctx context.Context) error {
 
 func hasPeerPresharedKey(output []byte, peerPublicKey string) bool {
 	defer clear(output)
-	for _, line := range strings.Split(string(output), "\\n") {
+	for _, line := range strings.Split(string(output), "\n") {
 		fields := strings.Fields(line)
 		if len(fields) < 2 || fields[0] != peerPublicKey { continue }
 		key, err := ValidatePublicKey(fields[1])

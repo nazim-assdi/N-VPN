@@ -11,15 +11,13 @@ packages:
     branch: master
 targets:
   WireGuardGoBridgeiOS:
-    type: aggregate
+    type: ""
     platform: iOS
-    buildScripts:
-      - name: Build WireGuard Go backend
-        script: |
-          BRIDGE_DIR="${BUILD_DIR%Build/*}SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitGo"
-          GO_PLATFORM=iphoneos
-          if [ ! -d "$BRIDGE_DIR" ]; then echo "WireGuardKitGo checkout missing"; exit 1; fi
-          make -C "$BRIDGE_DIR" build PLATFORM_NAME="$GO_PLATFORM" SDKROOT="$SDKROOT" ARCHS="$ARCHS" CONFIGURATION_BUILD_DIR="$BUILT_PRODUCTS_DIR" CONFIGURATION_TEMP_DIR="$TARGET_TEMP_DIR"
+    legacy:
+      toolPath: /usr/bin/make
+      arguments: build PLATFORM_NAME=iphoneos SDKROOT=$(SDKROOT) ARCHS=$(ARCHS) CONFIGURATION_BUILD_DIR=$(BUILT_PRODUCTS_DIR) CONFIGURATION_TEMP_DIR=$(TARGET_TEMP_DIR)
+      passSettings: true
+      workingDirectory: "$(BUILD_DIR)/../../SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitGo"
   NVPNPacketTunneliOS:
     type: app-extension
     platform: iOS
@@ -63,14 +61,13 @@ targets:
         IPHONEOS_DEPLOYMENT_TARGET: "16.0"
         LIBRARY_SEARCH_PATHS: "$(inherited) $(BUILT_PRODUCTS_DIR)"
   WireGuardGoBridgeMac:
-    type: aggregate
+    type: ""
     platform: macOS
-    buildScripts:
-      - name: Build WireGuard Go backend
-        script: |
-          BRIDGE_DIR="${BUILD_DIR%Build/*}SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitGo"
-          if [ ! -d "$BRIDGE_DIR" ]; then echo "WireGuardKitGo checkout missing"; exit 1; fi
-          make -C "$BRIDGE_DIR" build PLATFORM_NAME=macosx SDKROOT="$SDKROOT" ARCHS="$ARCHS" CONFIGURATION_BUILD_DIR="$BUILT_PRODUCTS_DIR" CONFIGURATION_TEMP_DIR="$TARGET_TEMP_DIR"
+    legacy:
+      toolPath: /usr/bin/make
+      arguments: build PLATFORM_NAME=macosx SDKROOT=$(SDKROOT) ARCHS=$(ARCHS) CONFIGURATION_BUILD_DIR=$(BUILT_PRODUCTS_DIR) CONFIGURATION_TEMP_DIR=$(TARGET_TEMP_DIR)
+      passSettings: true
+      workingDirectory: "$(BUILD_DIR)/../../SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitGo"
   NVPNPacketTunnelMac:
     type: app-extension
     platform: macOS

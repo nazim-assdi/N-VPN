@@ -331,7 +331,7 @@ export default function App() {
 
         <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
           <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            {connectionState === 'connected' ? 'Tunnel Encrypted' : 'Tunnel Standby'}
+            {connectionState === 'connected' ? 'Tunnel Active (unverified)' : 'Tunnel Standby'}
           </p>
           <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
             {settings.doubleEncryption ? 'Double-Hop' : 'Single-Hop'} · {VPN_SERVERS.length} Countries
@@ -382,7 +382,7 @@ export default function App() {
               </button>
             ) : (
               <span className="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0 dark:text-slate-400">
-                {connectionState === 'connected' ? 'Encrypted' : 'Standby'}
+                {connectionState === 'connected' ? 'Active (unverified)' : 'Standby'}
               </span>
             )}
           </div>

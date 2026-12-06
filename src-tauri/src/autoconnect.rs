@@ -280,9 +280,8 @@ EOF
 [Unit]
 Description=N-VPN WireGuard full-tunnel service
 Requires=nvpn-killswitch.service
-After=nvpn-killswitch.service network-pre.target
-Wants=network-pre.target
-Before=network-online.target
+After=nvpn-killswitch.service network-online.target
+Wants=network-online.target
 
 [Service]
 Type=oneshot

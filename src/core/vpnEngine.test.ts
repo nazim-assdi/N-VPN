@@ -90,7 +90,7 @@ test('validateBridgeLine accepts valid obfs4, webtunnel, and ss:// lines and rej
   assert.equal(badProto.valid, false);
 });
 
-test('deriveTunnelSummary adds second encryption layer and latency overhead for double-hop + obfuscation', () => {
+test('deriveTunnelSummary labels multi-hop and bridge as unprovisioned until deployment', () => {
   const entry = VPN_SERVERS[0];
   const exit = VPN_SERVERS[1];
   const single = deriveTunnelSummary({
@@ -112,6 +112,8 @@ test('deriveTunnelSummary adds second encryption layer and latency overhead for 
     activeBridge: BUILTIN_BRIDGES[1],
   });
   assert.equal(doubleObfs.cipherLayers.length, 3);
+  assert.match(doubleObfs.cipherLayers[1], /not active/i);
+  assert.match(doubleObfs.cipherLayers[2], /requires a running bridge service/i);
   assert.equal(doubleObfs.mtu, 1280);
   assert.ok(doubleObfs.effectiveLatencyMs > single.effectiveLatencyMs);
 });
@@ -120,6 +122,7 @@ test('buildWireGuardConfig and buildOpenVpnBridgeConfig emit valid client config
   const keys = await generateClientKeyMaterial();
   assert.ok(keys.privateKey.length >= 32);
   assert.ok(keys.preSharedKey.length >= 32);
+  assert.equal(keys.algorithm, 'X25519 (Web Crypto) + 256-bit random WireGuard PSK');
 
   const entry = VPN_SERVERS[0];
   const exit = VPN_SERVERS[1];
@@ -127,7 +130,7 @@ test('buildWireGuardConfig and buildOpenVpnBridgeConfig emit valid client config
   const wgAwg = buildWireGuardConfig({
     entryServer: entry,
     exitServer: exit,
-    settings: { ...baseSettings, doubleEncryption: true, obfuscation: 'amneziawg' },
+    settings: { ...baseSettings, doubleEncryption: false, obfuscation: 'amneziawg' },
     keys,
     activeBridge: BUILTIN_BRIDGES[2],
   });
@@ -136,7 +139,13 @@ test('buildWireGuardConfig and buildOpenVpnBridgeConfig emit valid client config
   assert.match(wgAwg, /PrivateKey =/);
   assert.match(wgAwg, /PresharedKey =/);
   assert.match(wgAwg, /Jc = 6/);
-  assert.match(wgAwg, /Double-Encryption Multi-Hop/);
+  assert.doesNotMatch(wgAwg, /Double-Encryption Multi-Hop/);
+  assert.throws(() => buildWireGuardConfig({
+    entryServer: entry,
+    exitServer: exit,
+    settings: { ...baseSettings, doubleEncryption: true },
+    keys,
+  }), /Multi-hop profile export is disabled/);
 
   const ovpn = buildOpenVpnBridgeConfig({
     entryServer: entry,

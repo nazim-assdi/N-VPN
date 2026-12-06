@@ -32,6 +32,7 @@ type Config struct {
 	ExitPeerPublicKey string
 	RosenpassUnit    string
 	DNSAddress       string
+	Location         string
 	ClientCIDR       string
 	StatePath        string
 	PSKDirectory     string
@@ -65,6 +66,7 @@ type ClientProfile struct {
 	AllowedIPs      []string `json:"allowedIPs"`
 	MTU             int      `json:"mtu"`
 	Mode            string   `json:"mode"`
+	Location        string   `json:"location,omitempty"`
 }
 
 type CommandRunner func(context.Context, string, ...string) ([]byte, error)
@@ -427,9 +429,10 @@ func (a *API) createClient(w http.ResponseWriter, r *http.Request) {
 		Endpoint:        a.cfg.PublicEndpoint,
 		ServerPublicKey: serverPublicKey,
 		PresharedKey:    pskText,
-		AllowedIPs:      []string{"0.0.0.0/0"},
+		AllowedIPs:      []string{"0.0.0.0/0", "::/0"},
 		MTU:             1380,
 		Mode:            "wireguard-client-to-entry; rosenpass-pq-on-entry-to-exit",
+		Location:        a.cfg.Location,
 	}
 	writeJSON(w, http.StatusCreated, profile)
 }

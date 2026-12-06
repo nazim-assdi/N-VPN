@@ -79,7 +79,7 @@ final class NVPNModel: ObservableObject {
             let config = """
             [Interface]
             PrivateKey = \(privateKey.base64Key)
-            Address = \(profile.clientAddress)
+            Address = \(profile.clientAddress), \(profile.clientIPv6Address)
             DNS = \(profile.dns)
             MTU = \(profile.mtu)
 

@@ -174,6 +174,10 @@ public final class MainActivity extends Activity {
             JSONObject profile = new JSONObject(profileJsonInput.getText().toString().trim());
             requireEquals(profile.getString("clientPublicKey"), clientPublicKey, "This profile belongs to a different device key.");
             String address = profile.getString("clientAddress");
+            String ipv6Address = profile.getString("clientIpv6Address");
+            if (!ipv6Address.matches("fd64:64::[0-9a-fA-F]+/128")) {
+                throw new IllegalArgumentException("The assigned IPv6 client address is outside the N-VPN ULA subnet.");
+            }
             String dns = profile.getString("dns");
             String endpoint = profile.getString("endpoint");
             String serverPublicKey = profile.getString("serverPublicKey");
@@ -198,7 +202,7 @@ public final class MainActivity extends Activity {
 
             String candidate = "[Interface]\n"
                     + "PrivateKey = " + clientPrivateKey + "\n"
-                    + "Address = " + address + "\n"
+                    + "Address = " + address + ", " + ipv6Address + "\n"
                     + "DNS = " + dns + "\n"
                     + "MTU = " + mtu + "\n\n"
                     + "[Peer]\n"

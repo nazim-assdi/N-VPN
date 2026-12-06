@@ -98,7 +98,7 @@ export function CountryPickerModal({
                   : 'Select VPN Country'}
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              {VPN_SERVERS.length} countries available · All relays are RAM-only and obfuscation-ready
+              {VPN_SERVERS.length} sample countries · No production relays are provisioned or verified
             </p>
           </div>
           <button
@@ -210,7 +210,7 @@ export function CountryPickerModal({
                         </span>
                       </p>
                       <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                        {server.region} · {server.bandwidthGbps}G
+                        {server.region} · sample entry
                         {isBlocked ? ' · Already assigned to paired hop' : ''}
                       </p>
                     </div>

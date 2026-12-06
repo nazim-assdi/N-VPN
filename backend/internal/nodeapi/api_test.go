@@ -1,6 +1,7 @@
 package nodeapi
 
 import (
+	"context"
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
@@ -103,12 +104,12 @@ func TestCheckReadyRequiresRosenpassPSKAndFreshExitHandshake(t *testing.T) {
 
 	runner := func(_ context.Context, binary string, args ...string) ([]byte, error) {
 		if binary == "wg" && len(args) >= 3 && args[2] == "preshared-keys" {
-			return []byte(cfg.ExitPeerPublicKey + "\\t" + psk + "\\n"), nil
+			return []byte(cfg.ExitPeerPublicKey + "\t" + psk + "\n"), nil
 		}
 		if binary == "wg" && len(args) >= 3 && args[2] == "latest-handshakes" {
-			return []byte(cfg.ExitPeerPublicKey + "\\t" + strconv.FormatInt(now, 10) + "\\n"), nil
+			return []byte(cfg.ExitPeerPublicKey + "\t" + strconv.FormatInt(now, 10) + "\n"), nil
 		}
-		return []byte("configured\\n"), nil
+		return []byte("configured\n"), nil
 	}
 	api, err := New(cfg, runner)
 	if err != nil { t.Fatal(err) }
@@ -118,12 +119,12 @@ func TestCheckReadyRequiresRosenpassPSKAndFreshExitHandshake(t *testing.T) {
 
 	staleRunner := func(_ context.Context, binary string, args ...string) ([]byte, error) {
 		if binary == "wg" && len(args) >= 3 && args[2] == "preshared-keys" {
-			return []byte(cfg.ExitPeerPublicKey + "\\t" + psk + "\\n"), nil
+			return []byte(cfg.ExitPeerPublicKey + "\t" + psk + "\n"), nil
 		}
 		if binary == "wg" && len(args) >= 3 && args[2] == "latest-handshakes" {
-			return []byte(cfg.ExitPeerPublicKey + "\\t0\\n"), nil
+			return []byte(cfg.ExitPeerPublicKey + "\t0\n"), nil
 		}
-		return []byte("configured\\n"), nil
+		return []byte("configured\n"), nil
 	}
 	staleAPI, err := New(cfg, staleRunner)
 	if err != nil { t.Fatal(err) }

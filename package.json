@@ -1,7 +1,7 @@
 {
-  "name": "react-example",
+  "name": "n-vpn",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
@@ -9,7 +9,13 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx --test src/core/vpnEngine.test.ts"
+    "test": "tsx --test src/core/vpnEngine.test.ts",
+    "tauri": "tauri",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "tauri build",
+    "desktop:icons": "tauri icon src-tauri/icons/nvpn.svg",
+    "ios:init": "tauri ios init --ci",
+    "ios:simulator": "tauri ios build --target aarch64-sim --no-sign"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -34,6 +40,7 @@
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "@types/express": "^4.17.21",
+    "@tauri-apps/cli": "^2.0.0"
   }
 }

@@ -183,7 +183,7 @@ public final class MainActivity extends Activity {
                 throw new IllegalArgumentException("The tunnel MTU is outside the supported safe range.");
             }
             JSONArray allowed = profile.getJSONArray("allowedIPs");
-            if (allowed.length() != 1 || !"0.0.0.0/0".equals(allowed.getString(0))) {
+            if (allowed.length() != 2 || !"0.0.0.0/0".equals(allowed.getString(0)) || !"::/0".equals(allowed.getString(1))) {
                 throw new IllegalArgumentException("This build requires one full IPv4 tunnel route; split-tunnel and unconfigured IPv6 routes are rejected.");
             }
             if (!"10.64.0.1".equals(dns)) {
@@ -204,7 +204,7 @@ public final class MainActivity extends Activity {
                     + "[Peer]\n"
                     + "PublicKey = " + serverPublicKey + "\n"
                     + "PresharedKey = " + psk + "\n"
-                    + "AllowedIPs = 0.0.0.0/0\n"
+                    + "AllowedIPs = 0.0.0.0/0, ::/0\n"
                     + "Endpoint = " + endpoint + "\n"
                     + "PersistentKeepalive = 25\n";
 

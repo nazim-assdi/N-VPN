@@ -105,7 +105,19 @@ jobs:
       - name: Generate native Apple project
         run: xcodegen generate --spec ios/project.yml
       - name: Resolve WireGuardKit package
-        run: xcodebuild -resolvePackageDependencies -project ios/NVPN.xcodeproj
+        run: xcodebuild -resolvePackageDependencies -project ios/NVPN.xcodeproj -derivedDataPath "$RUNNER_TEMP/nvpn-ios-derived"
+      - name: Patch WireGuard C header for modern Apple SDK module imports
+        run: |
+          HEADER="$RUNNER_TEMP/nvpn-ios-derived/SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitC/WireGuardKitC.h"
+          python3 - "$HEADER" <<'PY'
+          from pathlib import Path
+          import sys
+          header = Path(sys.argv[1])
+          content = header.read_text()
+          if "#include <sys/types.h>" not in content:
+              content = content.replace('#include "key.h"', '#include <sys/types.h>\\n#include "key.h"', 1)
+              header.write_text(content)
+          PY
       - name: Build iOS native Packet Tunnel app (unsigned)
         run: |
           xcodebuild \
@@ -122,6 +134,20 @@ jobs:
           APP="$RUNNER_TEMP/nvpn-ios-derived/Build/Products/Release-iphoneos/NVPNiOS.app"
           test -d "$APP"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/nvpn-ios-native-unsigned.zip"
+      - name: Resolve WireGuardKit package for macOS
+        run: xcodebuild -resolvePackageDependencies -project ios/NVPN.xcodeproj -derivedDataPath "$RUNNER_TEMP/nvpn-macos-derived"
+      - name: Patch WireGuard C header for macOS SDK module imports
+        run: |
+          HEADER="$RUNNER_TEMP/nvpn-macos-derived/SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitC/WireGuardKitC.h"
+          python3 - "$HEADER" <<'PY'
+          from pathlib import Path
+          import sys
+          header = Path(sys.argv[1])
+          content = header.read_text()
+          if "#include <sys/types.h>" not in content:
+              content = content.replace('#include "key.h"', '#include <sys/types.h>\\n#include "key.h"', 1)
+              header.write_text(content)
+          PY
       - name: Build macOS native Network Extension app (unsigned)
         run: |
           xcodebuild \

@@ -1,0 +1,32 @@
+[Unit]
+Description=N-VPN Rosenpass post-quantum WireGuard key exchange (%i)
+After=network-online.target wg-quick@wg-exit.service
+Wants=network-online.target
+Requires=wg-quick@wg-exit.service
+
+[Service]
+Type=simple
+EnvironmentFile=/run/nvpn/rosenpass/%i.env
+ExecStart=/usr/bin/rosenpass exchange private-key ${RP_SECRET_KEY_FILE} public-key ${RP_PUBLIC_KEY_FILE} listen ${RP_LISTEN} peer public-key ${RP_REMOTE_PUBLIC_KEY_FILE} endpoint ${RP_REMOTE_ENDPOINT} wireguard ${RP_WG_DEVICE} ${RP_WG_PEER_PUBLIC_KEY} allowed-ips ${RP_WG_ALLOWED_IPS} endpoint ${RP_WG_PEER_ENDPOINT} persistent-keepalive 25
+Restart=always
+RestartSec=3
+User=root
+Group=root
+UMask=0077
+NoNewPrivileges=true
+CapabilityBoundingSet=CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_ADMIN
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+ReadWritePaths=/run/nvpn /run/wireguard
+LockPersonality=true
+RestrictSUIDSGID=true
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

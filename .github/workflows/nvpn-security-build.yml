@@ -13,6 +13,8 @@ on:
       - "backend/**"
       - "android/**"
       - "infra/**"
+      - "ios/**"
+      - "src-tauri/**"
       - ".github/workflows/nvpn-security-build.yml"
   pull_request:
     paths:

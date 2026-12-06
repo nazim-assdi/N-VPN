@@ -12,6 +12,7 @@ on:
       - "tsconfig.json"
       - "src-tauri/**"
       - "android/**"
+      - "ios/**"
       - ".github/workflows/nvpn-cross-platform.yml"
   pull_request:
     paths:
@@ -91,6 +92,72 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
           retention-days: 14
+
+  apple-native:
+    name: Apple native WireGuard + Network Extension
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate native Apple project
+        run: xcodegen generate --spec ios/project.yml --project ios/NVPN.xcodeproj
+      - name: Resolve WireGuardKit package
+        run: xcodebuild -resolvePackageDependencies -project ios/NVPN.xcodeproj
+      - name: Build iOS native Packet Tunnel app (unsigned)
+        run: |
+          xcodebuild \
+            -project ios/NVPN.xcodeproj \
+            -scheme NVPNiOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/nvpn-ios-derived" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Package iOS app and Packet Tunnel extension
+        run: |
+          APP="$RUNNER_TEMP/nvpn-ios-derived/Build/Products/Release-iphoneos/NVPNiOS.app"
+          test -d "$APP"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/nvpn-ios-native-unsigned.zip"
+      - name: Build macOS native Network Extension app (unsigned)
+        run: |
+          xcodebuild \
+            -project ios/NVPN.xcodeproj \
+            -scheme NVPNMac \
+            -configuration Release \
+            -sdk macosx \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/nvpn-macos-derived" \
+            ARCHS="arm64 x86_64" \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Package macOS app and Packet Tunnel extension
+        run: |
+          APP="$RUNNER_TEMP/nvpn-macos-derived/Build/Products/Release/NVPNMac.app"
+          test -d "$APP"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/nvpn-macos-native-unsigned.zip"
+      - name: Upload iOS native app
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvpn-ios-network-extension-unsigned
+          path: ${{ runner.temp }}/nvpn-ios-native-unsigned.zip
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload macOS native app
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvpn-macos-network-extension-unsigned
+          path: ${{ runner.temp }}/nvpn-macos-native-unsigned.zip
+          if-no-files-found: error
+          retention-days: 14
+
 
   android:
     name: Android native WireGuard APK

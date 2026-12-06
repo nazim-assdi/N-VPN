@@ -25,7 +25,7 @@ The app does not silently change the system-wide lockdown setting. Android owns 
 
 - Native WireGuard tunnel to the Entry node.
 - The Entry-to-Exit relay hop is separately secured by Rosenpass and WireGuard PSK exchange on the Linux servers.
-- This build routes IPv4 0.0.0.0/0. IPv6 is not configured on the service network and must be treated as blocked; verify on physical Android devices and do not advertise IPv6 support until tested.
+- This build routes only IPv4 0.0.0.0/0 through one WireGuard peer. The official WireGuard Android GoBackend applies its own kill-switch behavior for one peer with a default route, and the app also requires Android Always-on plus Block connections without VPN. The tunnel profile does not configure IPv6; verify on physical Android devices that IPv6, DNS, WebRTC and network changes remain blocked as expected before advertising leak protection.
 - Root/debugger/test-key checks are advisory risk signals, not reliable proof of device integrity. Play Integrity attestation and stronger tamper-response policy remain release tasks.
 - API certificate pinning is not added: this build does not call a public enrollment API. The node management API is loopback-only and reached by the operator through SSH/private management.
 - No production signed APK, signing key, or device test has been generated in this repository session.

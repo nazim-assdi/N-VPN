@@ -35,8 +35,8 @@ nft -f - <<EOF
 table inet nvpn_entry {
   chain forward {
     type filter hook forward priority -10; policy accept;
-    iifname "$CLIENT_IF" oifname "$EXIT_IF" counter accept
-    iifname "$EXIT_IF" oifname "$CLIENT_IF" ct state established,related counter accept
+    iifname "$CLIENT_IF" oifname "$EXIT_IF" ip saddr 10.64.0.0/16 counter accept
+    iifname "$EXIT_IF" oifname "$CLIENT_IF" ip daddr 10.64.0.0/16 ct state established,related counter accept
     iifname "$CLIENT_IF" counter drop
   }
 }

@@ -8,7 +8,7 @@ options:
 packages:
   WireGuardApple:
     url: https://git.zx2c4.com/wireguard-apple
-    branch: master
+    revision: ccc7472fd7d1c7c19584e6a30c45a56b8ba57790
 targets:
   WireGuardGoBridgeiOS:
     type: ""

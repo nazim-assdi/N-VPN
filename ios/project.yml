@@ -13,7 +13,7 @@ targets:
   WireGuardGoBridgeiOS:
     type: aggregate
     platform: iOS
-    preBuildScripts:
+    buildScripts:
       - name: Build WireGuard Go backend
         script: |
           BRIDGE_DIR="${BUILD_DIR%Build/*}SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitGo"

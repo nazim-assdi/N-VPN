@@ -450,7 +450,7 @@ fn disconnect_native(_path: &Path) -> Result<(), String> {
 
 #[tauri::command]
 fn connect_tunnel(app: tauri::AppHandle) -> Result<TunnelStatus, String> {
-    if tunnel_interface_exists() { return get_tunnel_status(app); }
+    if tunnel_interface_exists() { return Ok(get_tunnel_status(app)); }
     let path = config_path(&app)?;
     if !path.is_file() { return Err("Import a valid N-VPN enrollment profile in Settings before connecting.".into()); }
     connect_native(&path)?;

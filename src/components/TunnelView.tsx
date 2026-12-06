@@ -155,7 +155,7 @@ export function TunnelView({
                 }`}
               >
                 {isConnected
-                  ? 'Protected — Encrypted Tunnel Active'
+                  ? 'Tunnel Active (backend verification required)'
                   : isConnecting
                     ? 'Negotiating Ephemeral Keys...'
                     : 'Unprotected — Tunnel Standby'}

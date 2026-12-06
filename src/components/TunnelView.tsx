@@ -170,7 +170,7 @@ export function TunnelView({
 
             <p className="text-sm text-slate-600 dark:text-slate-400">
               {settings.doubleEncryption
-                ? `Double-encrypted across ${entryServer.city} (${entryServer.countryCode}) and ${exitServer.city} (${exitServer.countryCode})`
+                ? `Two-hop selection preview only — no relay path is deployed (${entryServer.city} -> ${exitServer.city})`
                 : `${exitServer.jurisdictionNote}`}
               {' · '}
               {OBFUSCATION_META[settings.obfuscation].name}
@@ -184,13 +184,13 @@ export function TunnelView({
               className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 whitespace-nowrap shrink-0 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/70"
             >
               <Zap className="h-4 w-4 text-slate-500 dark:text-slate-400" />
-              Fastest Route
+              Fastest Preview
             </button>
 
             <button
               type="button"
               onClick={onToggleConnect}
-              disabled={isConnecting}
+              disabled={!DEPLOYMENT_STATUS.vpnBackendConfigured || isConnecting}
               className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-6 py-2.5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 ${
                 isConnected
                   ? 'border border-slate-300 bg-slate-900 text-white hover:bg-slate-800 focus-visible:outline-slate-900 dark:border-slate-700 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-slate-200'
@@ -198,7 +198,7 @@ export function TunnelView({
               }`}
             >
               <Lock className="h-4 w-4" />
-              {isConnected ? 'Disconnect' : isConnecting ? 'Connecting...' : 'Connect Now'}
+              {!DEPLOYMENT_STATUS.vpnBackendConfigured ? 'Backend unavailable' : isConnected ? 'Disconnect' : isConnecting ? 'Connecting...' : 'Connect Now'}
             </button>
           </div>
         </div>
@@ -449,7 +449,7 @@ export function TunnelView({
           <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
             <SwitchRow
               id="switch-double-encryption"
-              label="Double-Encryption Multi-Hop"
+              label="Two-Hop Route Preview"
               description="Selects two endpoints in this preview; real two-relay routing and separate peer keys are not configured yet."
               checked={settings.doubleEncryption}
               onToggle={() => onUpdateSettings({ doubleEncryption: !settings.doubleEncryption })}

@@ -1,8 +1,8 @@
 [Unit]
 Description=N-VPN loopback node management API
-After=network-online.target wg-quick@wg-client.service wg-quick@wg-exit.service
+After=nvpn-ram-runtime.service network-online.target wg-quick@wg-client.service wg-quick@wg-exit.service
 Wants=network-online.target
-Requires=wg-quick@wg-client.service wg-quick@wg-exit.service
+Requires=nvpn-ram-runtime.service wg-quick@wg-client.service wg-quick@wg-exit.service
 
 [Service]
 Type=simple

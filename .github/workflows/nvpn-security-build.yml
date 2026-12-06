@@ -1,0 +1,74 @@
+name: N-VPN security build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "android/**"
+      - "infra/**"
+      - ".github/workflows/nvpn-security-build.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "android/**"
+      - "infra/**"
+      - ".github/workflows/nvpn-security-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nvpn-security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Go node API tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.mod
+      - name: Format check
+        working-directory: backend
+        run: |
+          test -z "$(gofmt -l ./cmd ./internal)"
+      - name: Vet
+        working-directory: backend
+        run: go vet ./...
+      - name: Test (race detector)
+        working-directory: backend
+        run: go test -race -count=1 ./...
+      - name: Build
+        working-directory: backend
+        run: go build -trimpath -ldflags="-s -w" ./cmd/nvpn-node
+
+  android:
+    name: Android WireGuard client build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Assemble debug APK
+        run: gradle --no-daemon -p android assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvpn-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7

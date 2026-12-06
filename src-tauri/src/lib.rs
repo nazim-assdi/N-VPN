@@ -93,19 +93,13 @@ fn wg_binary() -> Result<PathBuf, String> {
     }
 }
 
+#[cfg(target_os = "windows")]
 fn wireguard_binary() -> Result<PathBuf, String> {
-    #[cfg(target_os = "windows")]
-    {
-        for root in [std::env::var_os("ProgramFiles"), std::env::var_os("ProgramFiles(x86)")].into_iter().flatten() {
-            let candidate = PathBuf::from(root).join("WireGuard").join("wireguard.exe");
-            if candidate.is_file() { return Ok(candidate); }
-        }
-        return Err("Official WireGuard for Windows is not installed.".into());
+    for root in [std::env::var_os("ProgramFiles"), std::env::var_os("ProgramFiles(x86)")].into_iter().flatten() {
+        let candidate = PathBuf::from(root).join("WireGuard").join("wireguard.exe");
+        if candidate.is_file() { return Ok(candidate); }
     }
-    #[cfg(not(target_os = "windows"))]
-    {
-        Err("This platform uses the wg-quick adapter.".into())
-    }
+    Err("Official WireGuard for Windows is not installed.".into())
 }
 
 fn run_output(program: &Path, args: &[&str]) -> Result<Output, String> {

@@ -202,6 +202,8 @@ fn write_private_file(path: &Path, value: &str) -> Result<(), String> {
 
 #[tauri::command]
 fn generate_device_key(app: tauri::AppHandle) -> Result<DeviceKeyInfo, String> {
+    let path = private_key_path(&app)?;
+    if path.exists() { return Err("A device key already exists. Wipe the old profile before creating a new identity.".into()); }
     let wg = wg_binary()?;
     let private_output = successful_output(&wg, &["genkey"], "WireGuard key generation")?;
     let private_key = String::from_utf8(private_output.stdout).map_err(|_| "WireGuard returned an invalid key.".to_string())?.trim().to_string();
@@ -216,7 +218,6 @@ fn generate_device_key(app: tauri::AppHandle) -> Result<DeviceKeyInfo, String> {
     let public_key = String::from_utf8(public_output.stdout).map_err(|_| "WireGuard returned an invalid public key.".to_string())?.trim().to_string();
     validate_wireguard_key(&public_key, "generated public key")?;
 
-    let path = private_key_path(&app)?;
     write_private_file(&path, &private_key)?;
     let digest = sha256_digest(public_key.as_bytes());
     let fingerprint = digest.iter().take(12).map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":");
@@ -252,7 +253,7 @@ fn import_enrollment_profile(app: tauri::AppHandle, profile_json: String) -> Res
     validate_ipv4_in_client_pool(&profile.client_address)?;
     validate_endpoint(&profile.endpoint)?;
     if profile.dns != "10.64.0.1" { return Err("The profile does not use the private N-VPN Exit DNS resolver.".into()); }
-    if profile.allowed_ips != ["0.0.0.0/0"] { return Err("Only the full IPv4 VPN route is allowed in this release.".into()); }
+    if profile.allowed_ips != ["0.0.0.0/0", "::/0"] { return Err("The profile must route both IPv4 and IPv6 through the tunnel.".into()); }
     if !(1280..=1420).contains(&profile.mtu) { return Err("The profile MTU is outside the supported range.".into()); }
     let location = profile.location.as_deref().unwrap_or("Assigned VPN gateway").trim();
     if location.len() > 80 || location.chars().any(|c| c == '\n' || c == '\r') { return Err("The VPN location label is invalid.".into()); }
@@ -268,6 +269,35 @@ fn import_enrollment_profile(app: tauri::AppHandle, profile_json: String) -> Res
     Ok(location.to_string())
 }
 
+#[tauri::command]
+fn get_device_key_info(app: tauri::AppHandle) -> Result<Option<DeviceKeyInfo>, String> {
+    let path = private_key_path(&app)?;
+    if !path.is_file() { return Ok(None); }
+    let private_key = read_private_key(&app)?;
+    let wg = wg_binary()?;
+    let mut child = Command::new(&wg).arg("pubkey").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
+        .spawn().map_err(|e| format!("Could not read the device public key: {e}"))?;
+    child.stdin.take().ok_or("Could not verify the saved device key.")?.write_all(private_key.as_bytes())
+        .map_err(|e| format!("Could not verify the saved device key: {e}"))?;
+    let result = child.wait_with_output().map_err(|e| format!("Could not verify the saved device key: {e}"))?;
+    if !result.status.success() { return Err("The saved device key could not be verified.".into()); }
+    let public_key = String::from_utf8(result.stdout).map_err(|_| "Invalid device public key.".to_string())?.trim().to_string();
+    validate_wireguard_key(&public_key, "device public key")?;
+    let digest = sha256_digest(public_key.as_bytes());
+    let fingerprint = digest.iter().take(12).map(|b| format!("{b:02x}")).collect::<Vec<_>>().join(":");
+    Ok(Some(DeviceKeyInfo { public_key, fingerprint: format!("SHA256:{fingerprint}") }))
+}
+
+#[tauri::command]
+fn wipe_device_profile(app: tauri::AppHandle) -> Result<(), String> {
+    if tunnel_interface_exists() { return Err("Disconnect the tunnel before wiping this device identity.".into()); }
+    let dir = app_directory(&app)?;
+    for name in ["device.key", "nvpn0.conf", "location.txt"] {
+        let path = dir.join(name);
+        if path.exists() { fs::remove_file(path).map_err(|e| format!("Could not wipe local tunnel data: {e}"))?; }
+    }
+    Ok(())
+}
 fn tunnel_interface_exists() -> bool {
     #[cfg(target_os = "windows")]
     {
@@ -404,6 +434,8 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             generate_device_key,
+            get_device_key_info,
+            wipe_device_profile,
             import_enrollment_profile,
             get_tunnel_status,
             connect_tunnel,

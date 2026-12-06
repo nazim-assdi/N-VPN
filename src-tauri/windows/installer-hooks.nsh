@@ -5,10 +5,12 @@
   ; The runtime provides wireguard.exe, the tunnel service and Wintun driver.
   IfFileExists "$PROGRAMFILES64\WireGuard\wireguard.exe" nvpn_wireguard_ready
 
-  SetOutPath "$PLUGINSDIR"
+  CreateDirectory "$TEMP\N-VPN-WireGuard"
+  SetOutPath "$TEMP\N-VPN-WireGuard"
   File "${NVPN_HOOK_DIR}\wireguard-amd64-1.1.1.msi"
-  ExecWait '"$SYSDIR\msiexec.exe" /i "$PLUGINSDIR\wireguard-amd64-1.1.1.msi" /qn /norestart' $0
-  Delete "$PLUGINSDIR\wireguard-amd64-1.1.1.msi"
+  ExecWait '"$SYSDIR\msiexec.exe" /i "$TEMP\N-VPN-WireGuard\wireguard-amd64-1.1.1.msi" /qn /norestart' $0
+  Delete "$TEMP\N-VPN-WireGuard\wireguard-amd64-1.1.1.msi"
+  RMDir "$TEMP\N-VPN-WireGuard"
 
   StrCmp $0 "0" nvpn_wireguard_ready
   StrCmp $0 "3010" nvpn_wireguard_ready

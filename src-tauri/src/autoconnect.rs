@@ -374,25 +374,13 @@ esac
     }
 
     pub fn is_running() -> bool {
-        let service_active = Command::new("systemctl")
+        // The systemd oneshot remains active after wg-quick succeeds. This is
+        // readable by the desktop user without requiring a second pkexec prompt.
+        Command::new("systemctl")
             .args(["is-active", "--quiet", "nvpn-tunnel.service"])
             .status()
-            .map(|s| s.success())
-            .unwrap_or(false);
-        if !service_active {
-            return false;
-        }
-        let wg = ["/usr/bin/wg", "/usr/sbin/wg", "/bin/wg"]
-            .iter()
-            .map(PathBuf::from)
-            .find(|path| path.is_file());
-        wg.map(|path| {
-            Command::new(path)
-                .args(["show", "nvpn0"])
-                .status()
-                .map(|status| status.success())
-                .unwrap_or(false)
-        }).unwrap_or(false)
+            .map(|status| status.success())
+            .unwrap_or(false)
     }
 
     pub fn auto_enabled() -> Result<bool, String> {

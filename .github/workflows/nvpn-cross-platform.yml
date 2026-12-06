@@ -13,6 +13,8 @@ on:
       - "src-tauri/**"
       - "android/**"
       - "ios/**"
+      - "backend/**"
+      - "infra/**"
       - ".github/workflows/nvpn-cross-platform.yml"
   pull_request:
     paths:

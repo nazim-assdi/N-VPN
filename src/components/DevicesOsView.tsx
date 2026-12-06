@@ -272,8 +272,8 @@ export function DevicesOsView({
                 </p>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   {guide.supportsQr
-                    ? 'Scan directly with WireGuard on your phone.'
-                    : 'Available for instant iOS or Android pairing.'}
+                    ? 'A QR profile will be available after production server credentials are provisioned.'
+                    : 'QR pairing is disabled until a real VPN backend is deployed.'}
                 </p>
               </div>
               {qrDataUrl && (

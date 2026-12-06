@@ -105,9 +105,20 @@ def parse_cidrs(raw: str) -> list[str]:
 
 def validate_ssh_key(value: str) -> str:
     key = value.strip()
-    if not re.fullmatch(r"(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp256) [A-Za-z0-9+/=]+(?: .{1,100})?", key):
-        raise ProvisionError("NVPN_SSH_PUBLIC_KEY must be a valid OpenSSH public key.")
-    return key
+    parts = key.split()
+    if len(parts) < 2 or parts[0] != "ssh-ed25519":
+        raise ProvisionError("NVPN_SSH_PUBLIC_KEY must be an OpenSSH Ed25519 public key.")
+    try:
+        blob = base64.b64decode(parts[1], validate=True)
+    except (ValueError, base64.binascii.Error):
+        raise ProvisionError("NVPN_SSH_PUBLIC_KEY contains invalid base64 data.") from None
+    # SSH wire format: uint32(11) + 'ssh-ed25519' + uint32(32) + 32-byte key.
+    if (len(blob) != 51 or blob[:4] != b"\\x00\\x00\\x00\\x0b"
+            or blob[4:15] != b"ssh-ed25519" or blob[15:19] != b"\\x00\\x00\\x00 "):
+        raise ProvisionError("NVPN_SSH_PUBLIC_KEY is not a valid 32-byte Ed25519 key.")
+    if not any(blob[19:]):
+        raise ProvisionError("NVPN_SSH_PUBLIC_KEY must not contain an all-zero key.")
+    return " ".join(parts[:2]) + ((" " + " ".join(parts[2:])) if len(parts) > 2 else "")
 
 def render_user_data(location: dict[str, str]) -> str:
     bootstrap = BOOTSTRAP_FILE.read_text(encoding="utf-8")

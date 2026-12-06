@@ -153,13 +153,19 @@ mod platform {
     }
 
     pub fn connect(profile_path: &Path) -> Result<(), String> {
-        // A newly installed WireGuard service must not silently become a boot
-        // service unless the user explicitly enabled Auto-connect.
+        // Preserve the user's explicit boot setting, but always refresh the
+        // WireGuard service from the currently imported profile.
         let preserve_auto = if service_exists() { auto_enabled()? } else { false };
-        install_service(profile_path)?;
-        if !preserve_auto {
-            set_start_mode("demand")?;
+        if service_exists() {
+            let wireguard = wireguard_binary()?;
+            run_elevated(
+                &wireguard,
+                &["/uninstalltunnelservice", "nvpn0"],
+                "Refreshing the N-VPN WireGuard service profile"
+            )?;
         }
+        install_service(profile_path)?;
+        set_start_mode(if preserve_auto { "auto" } else { "demand" })?;
         start_service()
     }
 

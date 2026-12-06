@@ -307,7 +307,7 @@ fn import_enrollment_profile(app: tauri::AppHandle, profile_json: String) -> Res
     // WireGuard marks its encrypted outer UDP packets so the firewall can allow
     // them while dropping every ordinary packet outside the tunnel.
     #[cfg(target_os = "linux")]
-    let platform_hooks = "FwMark = 51820\\n";
+    let platform_hooks = "FwMark = 51820\n";
     #[cfg(not(target_os = "linux"))]
     let platform_hooks = "";
 

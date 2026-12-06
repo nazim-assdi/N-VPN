@@ -38,7 +38,7 @@ final class NVPNModel: ObservableObject {
             self?.status = status
         }
         if let savedLocation = try? SecureTunnelStore.load(account: "wg-location") {
-            location = savedLocation ?? "No location configured"
+            location = savedLocation
         }
         Task { await tunnel.refresh() }
     }

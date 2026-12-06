@@ -9,7 +9,11 @@ done
 ip link show "$EXIT_IF" >/dev/null
 ip link show "$WAN_IF" >/dev/null
 
-# Fail closed rather than silently dropping or bypassing IPv6 if the provider has no IPv6 route.
+# Fail closed rather than silently dropping or bypassing IPv6 if the provider has no global address/default route.
+if ! ip -6 addr show dev "$WAN_IF" scope global | grep -q 'inet6 '; then
+  echo "Exit WAN has no global IPv6 address. Provision provider IPv6 before enabling dual-stack VPN." >&2
+  exit 4
+fi
 if ! ip -6 route show default dev "$WAN_IF" | grep -q '^default'; then
   echo "Exit WAN has no IPv6 default route. Provision working provider IPv6 before enabling dual-stack VPN." >&2
   exit 4
@@ -23,6 +27,8 @@ net.ipv4.conf.all.rp_filter=0
 net.ipv4.conf.default.rp_filter=0
 EOF
 sysctl --system >/dev/null
+# Keep router advertisements enabled when the provider assigns its IPv6 default route via RA.
+sysctl -w "net.ipv6.conf.${WAN_IF}.accept_ra=2" >/dev/null
 
 nft list table inet nvpn_exit_forward >/dev/null 2>&1 && nft delete table inet nvpn_exit_forward || true
 nft list table ip nvpn_exit_nat >/dev/null 2>&1 && nft delete table ip nvpn_exit_nat || true

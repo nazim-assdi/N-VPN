@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), deny(unsafe_code))]
 
 use base64::Engine;
+use tauri::Manager;
 use serde::Serialize;
 use std::{
     fs,
@@ -413,17 +414,13 @@ fn wg_quick_binary() -> Result<PathBuf, String> {
 }
 
 #[cfg(target_os = "macos")]
-fn connect_native(path: &Path) -> Result<(), String> {
-    let tool = wg_quick_binary()?;
-    let command = format!("{} up {}", shell_quote(tool.to_str().ok_or("Invalid wg-quick path.")?), shell_quote(path.to_str().ok_or("Invalid tunnel path.")?));
-    run_admin_script(&command, "WireGuard connection")
+fn connect_native(_path: &Path) -> Result<(), String> {
+    Err("Use the N-VPN macOS Network Extension app for native VPN connections. The Tauri desktop shell does not manage macOS routes.".into())
 }
 
 #[cfg(target_os = "macos")]
-fn disconnect_native(path: &Path) -> Result<(), String> {
-    let tool = wg_quick_binary()?;
-    let command = format!("{} down {}", shell_quote(tool.to_str().ok_or("Invalid wg-quick path.")?), shell_quote(path.to_str().ok_or("Invalid tunnel path.")?));
-    run_admin_script(&command, "WireGuard disconnection")
+fn disconnect_native(_path: &Path) -> Result<(), String> {
+    Err("Disconnect the tunnel from the N-VPN macOS Network Extension app.".into())
 }
 
 #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]

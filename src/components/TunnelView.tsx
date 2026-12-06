@@ -14,6 +14,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useState } from 'react';
+import { DEPLOYMENT_STATUS } from '../core/deploymentStatus';
 import type { KeyMaterial } from '../core/crypto';
 import { VPN_SERVERS, countryCodeToFlag, type VpnServer } from '../core/servers';
 import {

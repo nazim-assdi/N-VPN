@@ -296,8 +296,8 @@ PostDown = nft delete table inet nvpn_killswitch
     let platform_hooks = "";
 
     let config = format!(
-        "[Interface]\nPrivateKey = {private_key}\nAddress = {}\nDNS = {}\nMTU = {}\n{}\n[Peer]\nPublicKey = {}\nPresharedKey = {}\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = {}\nPersistentKeepalive = 25\n",
-        profile.client_address, profile.dns, profile.mtu, platform_hooks, profile.server_public_key, profile.preshared_key, resolved_endpoint
+        "[Interface]\nPrivateKey = {private_key}\nAddress = {}, {}\nDNS = {}\nMTU = {}\n{}\n[Peer]\nPublicKey = {}\nPresharedKey = {}\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = {}\nPersistentKeepalive = 25\n",
+        profile.client_address, profile.client_ipv6_address, profile.dns, profile.mtu, platform_hooks, profile.server_public_key, profile.preshared_key, resolved_endpoint
     );
     let path = config_path(&app)?;
     write_private_file(&path, &config)?;

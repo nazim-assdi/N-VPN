@@ -61,7 +61,9 @@ After cloud-init completes, SSH to the server using the administrator key and ge
 sudo nvpn-enroll-client 'DEVICE_PUBLIC_KEY_FROM_NVPN' 'Nazim PC'
 ```
 
-The command creates a unique IPv4/IPv6 client address, generates a random WireGuard preshared key, adds the peer to the live WireGuard interface, securely persists the peer configuration, and prints the enrollment JSON accepted by the desktop app. The JSON contains a one-time PSK: keep it private and import it directly into N-VPN Settings. It is not a .conf file and it is not suitable for public logs or tickets.
+Run `sudo nvpn-verify-gateway` after cloud-init finishes. It checks the service ordering, nftables tables, public IPv4/IPv6 egress and private Unbound resolver. Once a client is connected, run `sudo nvpn-verify-gateway DEVICE_PUBLIC_KEY` to additionally require a handshake within the last 180 seconds.
+
+The enrollment command creates a unique IPv4/IPv6 client address, generates a random WireGuard preshared key, adds the peer to the live WireGuard interface, securely persists the peer configuration, and prints the enrollment JSON accepted by the desktop app. The JSON contains a one-time PSK: keep it private and import it directly into N-VPN Settings. It is not a .conf file and it is not suitable for public logs or tickets.
 
 ## Important architecture/security limitations
 

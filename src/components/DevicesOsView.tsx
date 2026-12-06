@@ -2,6 +2,7 @@ import { Check, Copy, Download, Laptop, RefreshCw, Router, Smartphone, Terminal 
 import QRCode from 'qrcode';
 import { useEffect, useMemo, useState } from 'react';
 import type { KeyMaterial } from '../core/crypto';
+import { DEPLOYMENT_STATUS } from '../core/deploymentStatus';
 import type { VpnServer } from '../core/servers';
 import {
   buildOpenVpnBridgeConfig,
@@ -54,6 +55,7 @@ export function DevicesOsView({
   }, [entryServer.countryCode, exitServer.countryCode, format, settings.doubleEncryption]);
 
   const configText = useMemo(() => {
+    if (!DEPLOYMENT_STATUS.serverRegistryProvisioned || !keys.privateKey || !keys.publicKey || !keys.preSharedKey) return '';
     if (format === 'wireguard') {
       return buildWireGuardConfig({
         entryServer,
@@ -74,6 +76,10 @@ export function DevicesOsView({
   const guide = useMemo(() => getOsIntegrationGuide(selectedOs, fileName), [selectedOs, fileName]);
 
   useEffect(() => {
+    if (!configText) {
+      setQrDataUrl('');
+      return;
+    }
     let active = true;
     QRCode.toDataURL(configText, {
       margin: 2,
@@ -97,6 +103,7 @@ export function DevicesOsView({
   }, [configText]);
 
   const handleDownload = () => {
+    if (!configText) return;
     const blob = new Blob([configText], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -109,6 +116,7 @@ export function DevicesOsView({
   };
 
   const handleCopyConfig = async () => {
+    if (!configText) return;
     try {
       await navigator.clipboard.writeText(configText);
       setCopiedConfig(true);
@@ -146,7 +154,7 @@ export function DevicesOsView({
               Cross-Platform Device Integration
             </h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Generate real, locally signed WireGuard, AmneziaWG, or OpenVPN+obfs4 configurations for every operating system.
+              Prepare a profile preview. Export is locked until real VPN servers and authenticated peer credentials are provisioned.
             </p>
           </div>
 
@@ -314,6 +322,7 @@ export function DevicesOsView({
                 <button
                   type="button"
                   onClick={handleCopyConfig}
+                  disabled={!configText}
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
                   {copiedConfig ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
@@ -323,6 +332,7 @@ export function DevicesOsView({
                 <button
                   type="button"
                   onClick={handleDownload}
+                  disabled={!configText}
                   className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 whitespace-nowrap dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -335,12 +345,12 @@ export function DevicesOsView({
               data-testid="config-preview"
               className="mt-4 max-h-[380px] overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-4 font-mono text-xs leading-relaxed text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200"
             >
-              {configText}
+              {configText || 'Profile export is locked: this repository contains sample server endpoints and synthetic public keys, not provisioned VPN peers.'}
             </pre>
           </div>
 
           <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
-            This configuration is assembled strictly in your browser memory. Closing or wiping your session discards the private key permanently.
+            Server profile export and QR import remain disabled until real endpoints, server public keys, and routing policies are provisioned and verified. Browser memory cleanup is best-effort, not a guaranteed secure erase.
           </p>
         </section>
       </div>

@@ -219,18 +219,32 @@ PersistentKeepalive = 25
         Write-Host "PASS - $($check.Name) public egress probe is blocked with the tunnel peer offline"
     }
 
-    # These routes must be installed by the full-tunnel profile on Windows.
+    # Verify the WireGuard virtual adapter and its routed address. Route
+    # prefix representation can differ by Windows build, so inspect routes
+    # attached to this adapter rather than requiring exactly two split /1 rows.
+    $wireguardAdapters = @(Get-NetAdapter -IncludeHidden -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -eq "nvpn0" -or $_.InterfaceDescription -match "WireGuard" })
+    if ($wireguardAdapters.Count -eq 0) {
+        throw "The nvpn0 WireGuard virtual adapter was not created."
+    }
+    $wireguardIndexes = @($wireguardAdapters | ForEach-Object { $_.ifIndex })
+    $addresses4 = @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+        Where-Object { $_.InterfaceIndex -in $wireguardIndexes -and $_.IPAddress -eq "10.77.0.2" })
+    if ($addresses4.Count -eq 0) {
+        throw "The test IPv4 address was not assigned to the WireGuard adapter."
+    }
     $routes4 = @(Get-NetRoute -AddressFamily IPv4 -ErrorAction SilentlyContinue |
-        Where-Object { $_.DestinationPrefix -in @("0.0.0.0/1", "128.0.0.0/1") })
+        Where-Object { $_.InterfaceIndex -in $wireguardIndexes -and $_.DestinationPrefix -in @("0.0.0.0/0", "0.0.0.0/1", "128.0.0.0/1") })
     $routes6 = @(Get-NetRoute -AddressFamily IPv6 -ErrorAction SilentlyContinue |
-        Where-Object { $_.DestinationPrefix -in @("::/1", "8000::/1") })
-    if ($routes4.Count -lt 2) {
-        throw "Windows full-tunnel IPv4 split-default routes were not installed."
+        Where-Object { $_.InterfaceIndex -in $wireguardIndexes -and $_.DestinationPrefix -in @("::/0", "::/1", "8000::/1") })
+    Write-Host "WireGuard adapter: $($wireguardAdapters.Name -join ', '); IPv4 full-tunnel routes: $($routes4.DestinationPrefix -join ', '); IPv6 full-tunnel routes: $($routes6.DestinationPrefix -join ', ')"
+    if ($routes4.Count -eq 0) {
+        throw "Windows full-tunnel IPv4 route was not installed on the WireGuard adapter."
     }
-    if ($routes6.Count -lt 2) {
-        throw "Windows full-tunnel IPv6 split-default routes were not installed."
+    if ($routes6.Count -eq 0) {
+        throw "Windows full-tunnel IPv6 route was not installed on the WireGuard adapter."
     }
-    Write-Host "PASS - Windows IPv4 and IPv6 full-tunnel routes are installed"
+    Write-Host "PASS - Windows WireGuard adapter and IPv4/IPv6 full-tunnel routes are installed"
     Write-Host "PASS - Windows service and egress integration checks completed"
 }
 finally {

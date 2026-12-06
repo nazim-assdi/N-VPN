@@ -1,0 +1,17 @@
+[Unit]
+Description=N-VPN volatile runtime preparation
+DefaultDependencies=no
+After=local-fs.target
+Before=wg-quick@wg-client.service wg-quick@wg-exit.service nvpn-node-api.service
+Requires=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/nvpn-prepare-ram-runtime
+RemainAfterExit=yes
+User=root
+Group=root
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

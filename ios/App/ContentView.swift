@@ -28,11 +28,17 @@ final class NVPNModel: ObservableObject {
 
     init() {
         if let value = try? SecureTunnelStore.load(account: "device-private-key"),
-           let value,
            let key = PrivateKey(base64Key: value) {
             privateKey = key
             publicKey = key.publicKey.base64Key
             fingerprint = Self.fingerprint(publicKey)
+        }
+        tunnel.onStatusChange = { [weak self] connected, status in
+            self?.connected = connected
+            self?.status = status
+        }
+        if let savedLocation = try? SecureTunnelStore.load(account: "wg-location") {
+            location = savedLocation ?? "No location configured"
         }
         Task { await tunnel.refresh() }
     }
@@ -84,6 +90,7 @@ final class NVPNModel: ObservableObject {
             """
             _ = try TunnelConfiguration(fromWgQuickConfig: config, called: "N-VPN")
             location = profile.location ?? "Assigned VPN gateway"
+            try SecureTunnelStore.save(location, account: "wg-location")
             profileJSON = ""
             error = nil
             status = "Enrollment profile validated. Import saved securely to Keychain on connect."

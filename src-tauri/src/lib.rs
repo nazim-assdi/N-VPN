@@ -115,39 +115,6 @@ fn successful_output(program: &Path, args: &[&str], action: &str) -> Result<Outp
     Ok(output)
 }
 
-#[cfg(target_os = "windows")]
-fn powershell_literal(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "''"))
-}
-
-#[cfg(target_os = "windows")]
-fn run_windows_elevated(program: &Path, args: &[&str], action: &str) -> Result<(), String> {
-    let executable = program.to_str().ok_or("Invalid WireGuard executable path.")?;
-    let arguments = args.iter().map(|arg| powershell_literal(arg)).collect::<Vec<_>>().join(", ");
-    let script = format!(
-        "$p = Start-Process -FilePath {} -ArgumentList @({}) -Verb RunAs -Wait -PassThru; exit $p.ExitCode",
-        powershell_literal(executable),
-        arguments
-    );
-    let output = Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", &script])
-        .output()
-        .map_err(|e| format!("Could not request Windows administrator permission for {action}: {e}"))?;
-    if !output.status.success() {
-        let detail = String::from_utf8_lossy(&output.stderr)
-            .trim()
-            .chars()
-            .take(220)
-            .collect::<String>();
-        return Err(if detail.is_empty() {
-            format!("{action} was cancelled or denied by Windows.")
-        } else {
-            format!("{action} failed: {detail}")
-        });
-    }
-    Ok(())
-}
-
 fn private_key_path(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(app_directory(app)?.join("device.key"))
 }

@@ -1,0 +1,14 @@
+# Entry: /etc/wireguard/wg-exit.conf
+# Separate interface dedicated to the Entry -> Exit encrypted hop.
+[Interface]
+Address = 10.65.0.2/30
+PrivateKey = REPLACE_WITH_ENTRY_EXIT_INTERFACE_PRIVATE_KEY
+Table = off
+FwMark = 0xca6c
+
+[Peer]
+PublicKey = REPLACE_WITH_EXIT_WG_PUBLIC_KEY
+AllowedIPs = 0.0.0.0/0
+Endpoint = REPLACE_WITH_EXIT_PUBLIC_HOST:51821
+PersistentKeepalive = 25
+# Rosenpass installs the PresharedKey dynamically. Do not hardcode a PSK here.

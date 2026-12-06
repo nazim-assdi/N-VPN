@@ -127,6 +127,17 @@ jobs:
                   raise SystemExit('Expected key.h include not found in WireGuardKit C header')
               header.write_text(updated)
           PY
+      - name: Build WireGuard Go bridge for iOS
+        run: |
+          BRIDGE_DIR="$RUNNER_TEMP/nvpn-ios-derived/SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitGo"
+          PRODUCTS="$RUNNER_TEMP/nvpn-ios-derived/Build/Products/Release-iphoneos"
+          mkdir -p "$PRODUCTS"
+          make -C "$BRIDGE_DIR" build \
+            PLATFORM_NAME=iphoneos \
+            SDKROOT="$(xcrun --sdk iphoneos --show-sdk-path)" \
+            ARCHS=arm64 \
+            CONFIGURATION_BUILD_DIR="$PRODUCTS" \
+            CONFIGURATION_TEMP_DIR="$RUNNER_TEMP/nvpn-ios-derived/Build/Intermediates.noindex/nvpn-go-ios"
       - name: Build iOS native Packet Tunnel app (unsigned)
         run: |
           xcodebuild \
@@ -166,6 +177,17 @@ jobs:
                   raise SystemExit('Expected key.h include not found in WireGuardKit C header')
               header.write_text(updated)
           PY
+      - name: Build WireGuard Go bridge for macOS
+        run: |
+          BRIDGE_DIR="$RUNNER_TEMP/nvpn-macos-derived/SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitGo"
+          PRODUCTS="$RUNNER_TEMP/nvpn-macos-derived/Build/Products/Release"
+          mkdir -p "$PRODUCTS"
+          make -C "$BRIDGE_DIR" build \
+            PLATFORM_NAME=macosx \
+            SDKROOT="$(xcrun --sdk macosx --show-sdk-path)" \
+            ARCHS="arm64 x86_64" \
+            CONFIGURATION_BUILD_DIR="$PRODUCTS" \
+            CONFIGURATION_TEMP_DIR="$RUNNER_TEMP/nvpn-macos-derived/Build/Intermediates.noindex/nvpn-go-macos"
       - name: Build macOS native Network Extension app (unsigned)
         run: |
           xcodebuild \

@@ -14,6 +14,7 @@ import { DevicesOsView } from './components/DevicesOsView';
 import { LocationsView } from './components/LocationsView';
 import { TunnelView } from './components/TunnelView';
 import { generateClientKeyMaterial, type KeyMaterial } from './core/crypto';
+import { DEPLOYMENT_STATUS } from './core/deploymentStatus';
 import {
   VPN_SERVERS,
   getFastestServer,
@@ -70,7 +71,18 @@ export default function App() {
 
   const [bridges, setBridges] = useState<BridgeRelay[]>(BUILTIN_BRIDGES);
   const [activeBridgeId, setActiveBridgeId] = useState<string>(BUILTIN_BRIDGES[0].id);
-  const [keys, setKeys] = useState<KeyMaterial>(INITIAL_KEYS);
+  const [keys, setKeys] = useState<KeyMaterial>({
+    privateKey: '',
+    publicKey: '',
+    preSharedKey: '',
+    keyFingerprint: 'Unavailable',
+    generatedAtIso: '',
+    algorithm: 'Waiting for secure key generation',
+  });
+  const [keyError, setKeyError] = useState<string | null>(null);
+  const [connectionNotice, setConnectionNotice] = useState<string | null>(
+    DEPLOYMENT_STATUS.vpnBackendConfigured ? null : 'VPN connection is disabled: this repository has no deployed tunnel backend or verified server peers.',
+  );
   const [isRotatingKeys, setIsRotatingKeys] = useState(false);
 
   const connectTimerRef = useRef<number | null>(null);
@@ -81,11 +93,18 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    generateClientKeyMaterial().then((fresh) => {
-      if (!cancelled) {
-        setKeys(fresh);
-      }
-    });
+    generateClientKeyMaterial()
+      .then((fresh) => {
+        if (!cancelled) {
+          setKeys(fresh);
+          setKeyError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setKeyError(error instanceof Error ? error.message : 'Secure key generation failed.');
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -126,15 +145,11 @@ export default function App() {
   );
 
   const initiateConnect = () => {
-    if (connectTimerRef.current !== null) {
-      window.clearTimeout(connectTimerRef.current);
+    if (!DEPLOYMENT_STATUS.vpnBackendConfigured) {
+      setConnectionNotice('Connection blocked: no real VPN backend is configured. The interface is a preview and cannot protect device traffic.');
+      return;
     }
-    setConnectionState('connecting');
-    connectTimerRef.current = window.setTimeout(() => {
-      setElapsedSeconds(0);
-      setConnectionState('connected');
-      connectTimerRef.current = null;
-    }, 260);
+    setConnectionNotice('No native tunnel adapter is connected to this web client yet.');
   };
 
   const handleToggleConnect = () => {
@@ -178,6 +193,9 @@ export default function App() {
     try {
       const fresh = await generateClientKeyMaterial();
       setKeys(fresh);
+      setKeyError(null);
+    } catch (error) {
+      setKeyError(error instanceof Error ? error.message : 'Secure key generation failed.');
     } finally {
       setIsRotatingKeys(false);
     }
@@ -198,7 +216,7 @@ export default function App() {
       const pair = getOptimalDoubleHopPair(VPN_SERVERS, server.id, settings.obfuscation !== 'none');
       setEntryServer(pair.entry);
     }
-    if (connectionState === 'connected' || !settings.doubleEncryption) {
+    if (connectionState === 'connected') {
       initiateConnect();
     }
   };
@@ -357,7 +375,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleToggleConnect}
-                disabled={connectionState === 'connecting'}
+                disabled={!DEPLOYMENT_STATUS.vpnBackendConfigured || connectionState === 'connecting'}
                 className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   connectionState === 'connected'
                     ? 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-950'
@@ -407,6 +425,12 @@ export default function App() {
         </nav>
 
         <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+          {(connectionNotice || keyError) && (
+            <div role="status" className="mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/20 dark:text-amber-100">
+              {connectionNotice && <p>{connectionNotice}</p>}
+              {keyError && <p className={connectionNotice ? 'mt-1' : ''}>Secure key generation: {keyError}</p>}
+            </div>
+          )}
           {activeTab === 'tunnel' && (
             <TunnelView
               connectionState={connectionState}

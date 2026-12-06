@@ -141,6 +141,7 @@ while True:
 PY
 
 cat > "$TMP/probe.py" <<'PY'
+import errno
 import socket
 import sys
 
@@ -170,11 +171,14 @@ try:
 except socket.timeout:
     success = False
 except OSError as exc:
-    # A route/device failure is not accepted as proof that the firewall blocked
-    # a packet; only an actual timeout is accepted for a drop-policy assertion.
-    if expectation == "blocked":
+    # nftables OUTPUT-hook drops may be surfaced to local UDP senders as
+    # EPERM/EACCES instead of a timeout. Both are valid blocked outcomes.
+    if expectation == "blocked" and exc.errno in (errno.EPERM, errno.EACCES):
+        success = False
+    elif expectation == "blocked":
         raise SystemExit(f"FAIL - expected a silent firewall drop, got {exc!r}")
-    raise
+    else:
+        raise
 finally:
     sock.close()
 

@@ -10,14 +10,6 @@ packages:
     url: https://git.zx2c4.com/wireguard-apple
     revision: ccc7472fd7d1c7c19584e6a30c45a56b8ba57790
 targets:
-  WireGuardGoBridgeiOS:
-    type: ""
-    platform: iOS
-    legacy:
-      toolPath: /usr/bin/make
-      arguments: build PLATFORM_NAME=iphoneos SDKROOT=$(SDKROOT) ARCHS=$(ARCHS) CONFIGURATION_BUILD_DIR=$(BUILT_PRODUCTS_DIR) CONFIGURATION_TEMP_DIR=$(TARGET_TEMP_DIR)
-      passSettings: true
-      workingDirectory: "$(BUILD_DIR)/../../SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitGo"
   NVPNPacketTunneliOS:
     type: app-extension
     platform: iOS
@@ -27,7 +19,6 @@ targets:
     dependencies:
       - package: WireGuardApple
         product: WireGuardKit
-      - target: WireGuardGoBridgeiOS
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ntech.nvpn.ios.packet-tunnel
@@ -60,14 +51,6 @@ targets:
         SWIFT_VERSION: "5.0"
         IPHONEOS_DEPLOYMENT_TARGET: "16.0"
         LIBRARY_SEARCH_PATHS: "$(inherited) $(BUILT_PRODUCTS_DIR)"
-  WireGuardGoBridgeMac:
-    type: ""
-    platform: macOS
-    legacy:
-      toolPath: /usr/bin/make
-      arguments: build PLATFORM_NAME=macosx SDKROOT=$(SDKROOT) ARCHS=$(ARCHS) CONFIGURATION_BUILD_DIR=$(BUILT_PRODUCTS_DIR) CONFIGURATION_TEMP_DIR=$(TARGET_TEMP_DIR)
-      passSettings: true
-      workingDirectory: "$(BUILD_DIR)/../../SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitGo"
   NVPNPacketTunnelMac:
     type: app-extension
     platform: macOS
@@ -77,7 +60,6 @@ targets:
     dependencies:
       - package: WireGuardApple
         product: WireGuardKit
-      - target: WireGuardGoBridgeMac
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ntech.nvpn.mac.packet-tunnel

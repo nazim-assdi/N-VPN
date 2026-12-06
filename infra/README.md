@@ -71,7 +71,7 @@ The Rosenpass process rekeys periodically. Keep clocks synchronized and monitor 
 
 ## Runtime-only secrets and RAM-backed state
 
-Run infra/scripts/prepare-ram-runtime.sh at boot before the node API. State and per-client PSK files live under /run/nvpn, which is normally tmpfs on systemd Linux. A reboot intentionally removes these runtime files; clients must be re-enrolled from the trusted operator provisioning process. For persistent fleet management, use a properly secured external control plane/secret manager—do not silently move PSKs into ordinary logs or unencrypted disk and still call the node diskless.
+Install infra/scripts/prepare-ram-runtime.sh as /usr/local/libexec/nvpn-prepare-ram-runtime, install infra/systemd/nvpn-ram-runtime.service under /etc/systemd/system/, then enable it with systemctl enable --now nvpn-ram-runtime.service. This oneshot unit runs before the WireGuard interfaces and node API. State and per-client PSK files live under /run/nvpn, which is normally tmpfs on systemd Linux. A reboot intentionally removes these runtime files; clients must be re-enrolled from the trusted operator provisioning process. For persistent fleet management, use a properly secured external control plane/secret manager—do not silently move PSKs into ordinary logs or unencrypted disk and still call the node diskless.
 
 This script does not turn the OS root filesystem into a diskless image. Full RAM-only infrastructure additionally needs a signed immutable boot image, verified swap/core-dump/hibernation policy, measured boot, and provider/storage audit.
 

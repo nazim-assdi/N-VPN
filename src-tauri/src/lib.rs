@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), deny(unsafe_code))]
 
 use base64::Engine;
+mod autoconnect;
 use tauri::Manager;
 use serde::Serialize;
 use std::{
@@ -93,15 +94,6 @@ fn wg_binary() -> Result<PathBuf, String> {
     {
         Err("Native WireGuard commands for this platform are provided by its platform-specific VPN extension.".into())
     }
-}
-
-#[cfg(target_os = "windows")]
-fn wireguard_binary() -> Result<PathBuf, String> {
-    for root in [std::env::var_os("ProgramFiles"), std::env::var_os("ProgramFiles(x86)")].into_iter().flatten() {
-        let candidate = PathBuf::from(root).join("WireGuard").join("wireguard.exe");
-        if candidate.is_file() { return Ok(candidate); }
-    }
-    Err("Official WireGuard for Windows is not installed.".into())
 }
 
 fn run_output(program: &Path, args: &[&str]) -> Result<Output, String> {
@@ -311,16 +303,11 @@ fn import_enrollment_profile(app: tauri::AppHandle, profile_json: String) -> Res
         .ok_or("The Entry endpoint returned no usable IP address.")?
         .to_string();
 
+    // The systemd kill-switch service is installed separately from wg-quick.
+    // WireGuard marks its encrypted outer UDP packets so the firewall can allow
+    // them while dropping every ordinary packet outside the tunnel.
     #[cfg(target_os = "linux")]
-    let platform_hooks = r#"FwMark = 51820
-PreUp = nft delete table inet nvpn_killswitch 2>/dev/null || true
-PreUp = nft add table inet nvpn_killswitch
-PreUp = nft add chain inet nvpn_killswitch output '{' type filter hook output priority 0 ';' policy drop ';' '}'
-PreUp = nft add rule inet nvpn_killswitch output oifname "lo" accept
-PreUp = nft add rule inet nvpn_killswitch output meta mark 51820 accept
-PostUp = nft add rule inet nvpn_killswitch output oifname "nvpn0" accept
-PostDown = nft delete table inet nvpn_killswitch
-"#;
+    let platform_hooks = "FwMark = 51820\\n";
     #[cfg(not(target_os = "linux"))]
     let platform_hooks = "";
 
@@ -357,6 +344,7 @@ fn get_device_key_info(app: tauri::AppHandle) -> Result<Option<DeviceKeyInfo>, S
 #[tauri::command]
 fn wipe_device_profile(app: tauri::AppHandle) -> Result<(), String> {
     if tunnel_interface_exists() { return Err("Disconnect the tunnel before wiping this device identity.".into()); }
+    autoconnect::wipe()?;
     let dir = app_directory(&app)?;
     for name in ["device.key", "nvpn0.conf", "location.txt"] {
         let path = dir.join(name);
@@ -365,17 +353,7 @@ fn wipe_device_profile(app: tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 fn tunnel_interface_exists() -> bool {
-    #[cfg(target_os = "windows")]
-    {
-        let output = Command::new("sc.exe").args(["query", "WireGuardTunnel$nvpn0"]).output();
-        return output.map(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).contains("RUNNING")).unwrap_or(false);
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        let Ok(wg) = wg_binary() else { return false; };
-        let output = Command::new(wg).args(["show", "nvpn0"]).output();
-        output.map(|o| o.status.success()).unwrap_or(false)
-    }
+    autoconnect::is_running()
 }
 
 fn location_label(app: &tauri::AppHandle) -> Option<String> {
@@ -392,53 +370,6 @@ fn get_tunnel_status(app: tauri::AppHandle) -> TunnelStatus {
         location: if imported { location_label(&app) } else { None },
         message: if connected { "Native WireGuard interface is running. Verify the remote Exit route before relying on it.".into() } else { "Disconnected".into() },
     }
-}
-
-#[cfg(target_os = "windows")]
-fn connect_native(path: &Path) -> Result<(), String> {
-    let wireguard = wireguard_binary()?;
-    let path_text = path.to_str().ok_or("Invalid tunnel path.")?;
-    let quoted_path = format!("\"{}\"", path_text);
-    run_windows_elevated(
-        &wireguard,
-        &["/installtunnelservice", &quoted_path],
-        "WireGuard tunnel installation"
-    )
-}
-
-#[cfg(target_os = "windows")]
-fn disconnect_native(_path: &Path) -> Result<(), String> {
-    let wireguard = wireguard_binary()?;
-    run_windows_elevated(
-        &wireguard,
-        &["/uninstalltunnelservice", "nvpn0"],
-        "WireGuard tunnel removal"
-    )
-}
-
-#[cfg(target_os = "linux")]
-fn run_privileged(program: &Path, args: &[&str], action: &str) -> Result<(), String> {
-    let output = Command::new("pkexec").arg(program).args(args).output()
-        .map_err(|e| format!("Could not start the privileged {action} helper (pkexec): {e}"))?;
-    if !output.status.success() {
-        let detail = String::from_utf8_lossy(&output.stderr).trim().chars().take(220).collect::<String>();
-        return Err(if detail.is_empty() { format!("{action} was cancelled or denied by the system.") } else { format!("{action} failed: {detail}") });
-    }
-    Ok(())
-}
-
-#[cfg(target_os = "linux")]
-fn connect_native(path: &Path) -> Result<(), String> {
-    let tool = ["/usr/bin/wg-quick", "/usr/sbin/wg-quick", "/bin/wg-quick"].iter().map(PathBuf::from).find(|p| p.is_file())
-        .ok_or("Install wireguard-tools before connecting.")?;
-    run_privileged(&tool, &["up", path.to_str().ok_or("Invalid tunnel path.")?], "WireGuard connection")
-}
-
-#[cfg(target_os = "linux")]
-fn disconnect_native(path: &Path) -> Result<(), String> {
-    let tool = ["/usr/bin/wg-quick", "/usr/sbin/wg-quick", "/bin/wg-quick"].iter().map(PathBuf::from).find(|p| p.is_file())
-        .ok_or("Install wireguard-tools before disconnecting.")?;
-    run_privileged(&tool, &["down", path.to_str().ok_or("Invalid tunnel path.")?], "WireGuard disconnection")
 }
 
 #[cfg(target_os = "macos")]
@@ -490,20 +421,42 @@ fn connect_tunnel(app: tauri::AppHandle) -> Result<TunnelStatus, String> {
     if tunnel_interface_exists() { return Ok(get_tunnel_status(app)); }
     let path = config_path(&app)?;
     if !path.is_file() { return Err("Import a valid N-VPN enrollment profile in Settings before connecting.".into()); }
-    connect_native(&path)?;
+    autoconnect::connect(&path)?;
     Ok(get_tunnel_status(app))
 }
 
 #[tauri::command]
 fn disconnect_tunnel(app: tauri::AppHandle) -> Result<TunnelStatus, String> {
     if !tunnel_interface_exists() { return Ok(get_tunnel_status(app)); }
-    let path = config_path(&app)?;
-    disconnect_native(&path)?;
+    autoconnect::disconnect()?;
     Ok(get_tunnel_status(app))
+}
+
+#[tauri::command]
+fn get_auto_connect() -> Result<bool, String> {
+    autoconnect::auto_enabled()
+}
+
+#[tauri::command]
+fn set_auto_connect(app: tauri::AppHandle, enabled: bool) -> Result<bool, String> {
+    if enabled {
+        let path = config_path(&app)?;
+        if !path.is_file() {
+            return Err("Import a valid VPN enrollment profile before enabling Auto-connect.".into());
+        }
+        autoconnect::enable_auto(&path)?;
+    } else {
+        autoconnect::disable_auto()?;
+    }
+    autoconnect::auto_enabled()
 }
 
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .invoke_handler(tauri::generate_handler![
             generate_device_key,
             get_device_key_info,
@@ -511,7 +464,9 @@ pub fn run() {
             import_enrollment_profile,
             get_tunnel_status,
             connect_tunnel,
-            disconnect_tunnel
+            disconnect_tunnel,
+            get_auto_connect,
+            set_auto_connect
         ])
         .run(tauri::generate_context!())
         .expect("failed to start N-VPN desktop client");

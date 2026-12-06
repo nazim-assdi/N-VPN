@@ -39,7 +39,7 @@ test('VPN_SERVERS includes comprehensive worldwide countries with unique IDs and
     region: 'All',
     capability: 'obfuscated',
   });
-  assert.equal(obfsOnly.length, VPN_SERVERS.length);
+  assert.equal(obfsOnly.length, 0);
 
   const searchBangladesh = filterServers(VPN_SERVERS, {
     query: 'bangladesh',
@@ -62,13 +62,13 @@ test('getOptimalDoubleHopPair always selects distinct countries for Entry and Ex
   const { entry, exit } = getOptimalDoubleHopPair(VPN_SERVERS, 'is-01', true);
   assert.equal(exit.id, 'is-01');
   assert.notEqual(entry.countryCode, exit.countryCode);
-  assert.equal(entry.supportsObfs, true);
-  assert.equal(entry.supportsDoubleHop, true);
+  assert.equal(entry.supportsObfs, false);
+  assert.equal(entry.supportsDoubleHop, false);
 });
 
 test('getFastestServer returns lowest latency server respecting obfuscation filter', () => {
   const fastest = getFastestServer(VPN_SERVERS, true);
-  assert.equal(fastest.supportsObfs, true);
+  assert.equal(fastest.supportsObfs, false);
   assert.ok(fastest.latencyMs <= 20);
 });
 

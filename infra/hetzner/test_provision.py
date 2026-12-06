@@ -33,6 +33,7 @@ class ProvisioningTests(unittest.TestCase):
         self.assertIn("#cloud-config", user_data)
         self.assertIn("/usr/local/sbin/nvpn-bootstrap", user_data)
         self.assertIn("/usr/local/sbin/nvpn-enroll-client", user_data)
+        self.assertIn("/usr/local/sbin/nvpn-verify-gateway", user_data)
         self.assertIn("runcmd:", user_data)
         self.assertNotIn("@@LOCATION_ID@@", user_data)
 

@@ -70,7 +70,7 @@ export function SecurityArchitecturePanel() {
           <div>
             <h2 className="text-base font-bold text-amber-950 dark:text-amber-200">Production security is not yet enabled</h2>
             <p className="mt-1 text-sm leading-relaxed text-amber-900 dark:text-amber-100">
-              This repository currently contains a browser-based control-panel prototype and sample server data. No real VPN backend, production relay inventory, RAM-only node, DDoS service or native device tunnel is configured. Do not use its sample profiles for sensitive traffic.
+              This repository now includes a Go node-management API, Linux two-hop/Rosenpass deployment templates, and a native Android WireGuard client. They are source foundations only: no production Entry/Exit servers, provider DDoS protection, verified RAM-only OS image, signed Android release or live peer fleet has been deployed or independently tested. Do not use sample profiles for sensitive traffic.
             </p>
             <p className="mt-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
               Connection backend: {backendReady ? 'Provisioned' : 'Not configured'} · Server registry: {DEPLOYMENT_STATUS.serverRegistryProvisioned ? 'Verified' : 'Sample data'}

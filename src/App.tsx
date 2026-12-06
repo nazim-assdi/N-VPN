@@ -116,8 +116,13 @@ export default function App() {
     setMessage('');
     try {
       if (connected && autoConnectEnabled) {
-        await invoke<boolean>('set_auto_connect', { enabled: false });
         await disableAutoStart();
+        try {
+          await invoke<boolean>('set_auto_connect', { enabled: false });
+        } catch (error) {
+          await enableAutoStart();
+          throw error;
+        }
         setAutoConnectEnabled(false);
       }
       const status = await invoke<TunnelStatus>(connected ? 'disconnect_tunnel' : 'connect_tunnel');
@@ -154,8 +159,15 @@ export default function App() {
         setConnected(status.connected);
         setMessage('Auto-connect is enabled. The OS tunnel service will start with the computer, and the kill switch remains active when the app window is closed.');
       } else {
-        await invoke<boolean>('set_auto_connect', { enabled: false });
+        // Disable the GUI launch first. If the OS tunnel service refuses the
+        // change, restore the GUI launch so the two startup controls stay aligned.
         await disableAutoStart();
+        try {
+          await invoke<boolean>('set_auto_connect', { enabled: false });
+        } catch (error) {
+          await enableAutoStart();
+          throw error;
+        }
         setAutoConnectEnabled(false);
         setMessage('Auto-connect is off. The current VPN tunnel stays connected until you press Disconnect.');
       }

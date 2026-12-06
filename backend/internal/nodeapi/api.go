@@ -445,11 +445,11 @@ func (a *API) RestorePeers(ctx context.Context) error {
 		if err != nil || relative == "." || strings.HasPrefix(relative, "..") {
 			return errors.New("runtime peer state contains an unsafe PSK path")
 		}
-		info, err := os.Stat(client.PSKPath)
+		info, err := os.Lstat(client.PSKPath)
 		if err != nil {
 			return fmt.Errorf("peer PSK is unavailable; re-enrollment required: %w", err)
 		}
-		if info.Mode().Perm() != 0600 || !info.Mode().IsRegular() {
+		if info.Mode()&os.ModeSymlink != 0 || info.Mode().Perm() != 0600 || !info.Mode().IsRegular() {
 			return errors.New("peer PSK file permissions or type are unsafe")
 		}
 		pskBytes, err := os.ReadFile(client.PSKPath)
@@ -461,7 +461,8 @@ func (a *API) RestorePeers(ctx context.Context) error {
 		if keyErr != nil {
 			return errors.New("peer PSK is malformed; re-enrollment required")
 		}
-		if ip := net.ParseIP(client.Address); ip == nil || !a.clientNetwork().Contains(ip) || ip.Equal(net.ParseIP(a.cfg.DNSAddress)) {
+		ip := net.ParseIP(client.Address)
+		if ip == nil || ip.To4() == nil || !a.clientNetwork().Contains(ip.To4()) || ip.Equal(net.ParseIP(a.cfg.DNSAddress)) {
 			return errors.New("runtime peer state contains an invalid client address")
 		}
 		if _, err := a.run(ctx, "wg", "set", a.cfg.InterfaceName, "peer", client.PublicKey,

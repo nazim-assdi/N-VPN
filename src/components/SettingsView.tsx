@@ -1,10 +1,14 @@
-import { KeyRound, Moon, RefreshCw, ShieldCheck, Sun, Waypoints, Wifi } from 'lucide-react';
+import { KeyRound, Moon, Power, RefreshCw, ShieldCheck, Sun, Waypoints, Wifi } from 'lucide-react';
 
 type DeviceKeyInfo = { publicKey: string; fingerprint: string };
 
 interface SettingsViewProps {
   darkMode: boolean;
   onToggleDarkMode: () => void;
+  autoConnectEnabled: boolean;
+  autoConnectBusy: boolean;
+  autoConnectError: string | null;
+  onToggleAutoConnect: (enabled: boolean) => void;
   profileJson: string;
   onProfileJsonChange: (value: string) => void;
   profileImported: boolean;
@@ -32,6 +36,10 @@ function SettingRow({ title, description, value }: { title: string; description:
 export function SettingsView({
   darkMode,
   onToggleDarkMode,
+  autoConnectEnabled,
+  autoConnectBusy,
+  autoConnectError,
+  onToggleAutoConnect,
   profileJson,
   onProfileJsonChange,
   profileImported,
@@ -76,6 +84,41 @@ export function SettingsView({
             <span className={`h-4 w-4 rounded-full bg-white shadow transition-transform ${darkMode ? 'translate-x-6' : 'translate-x-1'}`} />
           </button>
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+        <div className="mb-2 flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"><Power className="h-5 w-5" /></span>
+          <div>
+            <h2 className="font-semibold">Auto-connect & Kill Switch</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Start N-VPN with your computer and block traffic outside the VPN.</p>
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-5 border-t border-slate-100 pt-4 dark:border-slate-800">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">Connect automatically at startup</p>
+            <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">
+              The OS tunnel service runs even when this window is closed. Windows uses WireGuard's full-tunnel firewall; Linux installs a boot-time nftables guard before the tunnel service.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoConnectEnabled}
+            aria-label="Auto-connect and system kill switch"
+            onClick={() => onToggleAutoConnect(!autoConnectEnabled)}
+            disabled={!nativeDesktop || autoConnectBusy || (!profileImported && !autoConnectEnabled)}
+            className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${autoConnectEnabled ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-700'}`}
+          >
+            <span className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${autoConnectEnabled ? 'translate-x-6' : 'translate-x-1'}`} />
+          </button>
+        </div>
+        {autoConnectBusy && <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">Updating system startup and firewall services…</p>}
+        {autoConnectError && <p role="alert" className="mt-3 text-xs text-rose-600 dark:text-rose-400">{autoConnectError}</p>}
+        {!profileImported && !autoConnectEnabled && <p className="mt-3 text-xs text-amber-700 dark:text-amber-300">Import a real server profile first. Auto-connect is disabled until a valid tunnel can be started.</p>}
+        <p className="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">
+          When switched off, boot auto-start is removed. An already running tunnel stays connected until you press Disconnect. Shutting down the computer stops its apps and services normally.
+        </p>
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-6">

@@ -184,7 +184,7 @@ public final class MainActivity extends Activity {
             }
             JSONArray allowed = profile.getJSONArray("allowedIPs");
             if (allowed.length() != 2 || !"0.0.0.0/0".equals(allowed.getString(0)) || !"::/0".equals(allowed.getString(1))) {
-                throw new IllegalArgumentException("This build requires one full IPv4 tunnel route; split-tunnel and unconfigured IPv6 routes are rejected.");
+                throw new IllegalArgumentException("This build requires full IPv4 and IPv6 routes through the VPN; split-tunnel profiles are rejected.");
             }
             if (!"10.64.0.1".equals(dns)) {
                 throw new IllegalArgumentException("Unexpected DNS resolver. Expected the private Exit resolver 10.64.0.1.");

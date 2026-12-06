@@ -199,18 +199,16 @@ export function deriveTunnelSummary(params: {
 
   const effectiveLatencyMs = baseLatency + obfsMeta.overheadMs;
 
-  const cipherLayers: string[] = [];
+  const cipherLayers: string[] = [
+    settings.cipherSuite === 'pq-kyber-chacha20'
+      ? 'Post-quantum exchange selected (not configured; requires Rosenpass / ML-KEM on both peers)'
+      : 'WireGuard ChaCha20-Poly1305 (requires a provisioned native peer)',
+  ];
   if (settings.doubleEncryption) {
-    cipherLayers.push('Outer: ChaCha20-Poly1305 (X25519)');
-    cipherLayers.push('Inner: AES-256-GCM + Post-Quantum PSK');
-  } else if (settings.cipherSuite === 'pq-kyber-chacha20') {
-    cipherLayers.push('Hybrid Kyber-768 + ChaCha20-Poly1305');
-  } else {
-    cipherLayers.push('ChaCha20-Poly1305 (Noise_IKpsk2)');
+    cipherLayers.push('Multi-hop selected (not active until two relay gateways are provisioned)');
   }
-
   if (settings.obfuscation !== 'none') {
-    cipherLayers.push(`Transport: ${obfsMeta.shortLabel}${activeBridge ? ` (${activeBridge.endpoint})` : ''}`);
+    cipherLayers.push(`Transport: ${obfsMeta.shortLabel} (requires a running bridge service)`);
   }
 
   const routeLabel = settings.doubleEncryption
@@ -221,8 +219,8 @@ export function deriveTunnelSummary(params: {
     effectiveLatencyMs,
     cipherLayers,
     routeLabel,
-    exitIp: exitServer.exitIpMask,
-    dnsIp: settings.dnsLeakShield ? '10.64.0.1 (Encrypted DoH)' : '10.64.0.1',
+    exitIp: 'Unavailable (sample server registry)',
+    dnsIp: settings.dnsLeakShield ? 'DNS policy selected (not verified)' : 'System DNS (unverified)',
     transportLabel: obfsMeta.name,
     mtu: settings.obfuscation === 'none' ? 1420 : 1280,
   };
@@ -236,12 +234,15 @@ export function buildWireGuardConfig(params: {
   activeBridge?: BridgeRelay;
 }): string {
   const { entryServer, exitServer, settings, keys, activeBridge } = params;
+  if (settings.doubleEncryption) {
+    throw new Error('Multi-hop profile export is disabled until two real relay peers and forwarding rules are provisioned.');
+  }
   const primaryPeer = settings.doubleEncryption ? entryServer : exitServer;
   const mtu = settings.obfuscation === 'none' ? 1420 : 1280;
   const endpointPort = settings.obfuscation === 'none' ? primaryPeer.wgPort : primaryPeer.obfsPort;
 
   const lines: string[] = [
-    `# Veyl VPN Ephemeral Configuration (Zero-Logs RAM-Only)`,
+    `# PREVIEW ONLY — sample server registry; do not import as a production profile`,
     `# Route: ${settings.doubleEncryption ? `${entryServer.city} -> ${exitServer.city} (Double-Encryption Multi-Hop)` : `${exitServer.city} (Single-Hop)`}`,
     `# Obfuscation: ${OBFUSCATION_META[settings.obfuscation].name}`,
     ``,
@@ -285,10 +286,7 @@ export function buildWireGuardConfig(params: {
   if (settings.doubleEncryption) {
     lines.push(
       ``,
-      `# Inner Double-Encryption Hop (Encapsulated inside Outer Tunnel)`,
-      `# ExitNode = ${exitServer.endpointHost}:${exitServer.wgPort}`,
-      `# ExitPublicKey = ${exitServer.publicKey}`,
-      `# InnerCipher = AES-256-GCM + Kyber-768 PSK`,
+      `# Additional hop is not configured by a single-peer WireGuard profile`,
     );
   }
 
@@ -322,7 +320,7 @@ export function buildOpenVpnBridgeConfig(params: {
     `auth SHA512`,
     `tls-version-min 1.3`,
     `verb 0`,
-    `# Strict no-logs memory-only session`,
+    `# Bridge helper profile only; provision and validate the transport separately`,
   ];
 
   if (settings.dnsLeakShield) {

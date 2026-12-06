@@ -167,3 +167,65 @@ func TestFirewallReadinessRequiresClientAllowAndDropGuard(t *testing.T) {
 		t.Fatal("missing client fail-closed drop rule must not pass readiness")
 	}
 }
+
+func TestRestorePeersRejectsSymlinkedPSKFiles(t *testing.T) {
+	cfg := testConfig(t)
+	if err := os.MkdirAll(cfg.PSKDirectory, 0700); err != nil { t.Fatal(err) }
+	target := filepath.Join(t.TempDir(), "real.psk")
+	pskBytes := make([]byte, 32)
+	pskBytes[0] = 21
+	if err := writeSecretFile(target, base64.StdEncoding.EncodeToString(pskBytes)); err != nil { t.Fatal(err) }
+	link := filepath.Join(cfg.PSKDirectory, "linked.psk")
+	if err := os.Symlink(target, link); err != nil { t.Fatal(err) }
+
+	called := false
+	runner := func(_ context.Context, _ string, _ ...string) ([]byte, error) {
+		called = true
+		return nil, nil
+	}
+	a, err := New(cfg, runner)
+	if err != nil { t.Fatal(err) }
+	clientKeyBytes := make([]byte, 32)
+	clientKeyBytes[0] = 17
+	a.state.Clients = []Client{{
+		PublicKey: base64.StdEncoding.EncodeToString(clientKeyBytes),
+		Address: "10.64.0.2",
+		PSKPath: link,
+	}}
+	if err := a.RestorePeers(context.Background()); err == nil {
+		t.Fatal("symlinked PSK must be rejected")
+	}
+	if called {
+		t.Fatal("WireGuard must not receive a peer with an unsafe PSK path")
+	}
+}
+
+func TestRestorePeersValidatesIPv4PoolAndRestoresAProtectedPeer(t *testing.T) {
+	cfg := testConfig(t)
+	if err := os.MkdirAll(cfg.PSKDirectory, 0700); err != nil { t.Fatal(err) }
+	pskBytes := make([]byte, 32)
+	pskBytes[0] = 23
+	pskPath := filepath.Join(cfg.PSKDirectory, "client.psk")
+	if err := writeSecretFile(pskPath, base64.StdEncoding.EncodeToString(pskBytes)); err != nil { t.Fatal(err) }
+
+	clientKeyBytes := make([]byte, 32)
+	clientKeyBytes[0] = 19
+	clientKey := base64.StdEncoding.EncodeToString(clientKeyBytes)
+	calls := 0
+	runner := func(_ context.Context, binary string, args ...string) ([]byte, error) {
+		if binary == "wg" && len(args) > 0 && args[0] == "set" { calls++ }
+		return nil, nil
+	}
+	a, err := New(cfg, runner)
+	if err != nil { t.Fatal(err) }
+	a.state.Clients = []Client{{PublicKey:clientKey, Address:"10.64.0.2", PSKPath:pskPath}}
+	if err := a.RestorePeers(context.Background()); err != nil {
+		t.Fatalf("valid runtime peer should be restored: %v", err)
+	}
+	if calls != 1 { t.Fatalf("WireGuard restore calls=%d, want 1", calls) }
+
+	a.state.Clients[0].Address = "10.65.0.2"
+	if err := a.RestorePeers(context.Background()); err == nil {
+		t.Fatal("client address outside configured pool must be rejected")
+	}
+}

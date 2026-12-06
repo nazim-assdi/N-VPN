@@ -32,6 +32,7 @@ struct TunnelStatus {
 struct EnrollmentProfile {
     client_public_key: String,
     client_address: String,
+    client_ipv6_address: String,
     dns: String,
     endpoint: String,
     server_public_key: String,
@@ -161,6 +162,19 @@ fn validate_ipv4_in_client_pool(cidr: &str) -> Result<(), String> {
     Ok(())
 }
 
+fn validate_ipv6_in_client_pool(cidr: &str) -> Result<(), String> {
+    let (address, prefix) = cidr.split_once('/').ok_or("Client IPv6 address must be a CIDR.")?;
+    if prefix != "128" {
+        return Err("Client IPv6 address must use a /128 assignment.".into());
+    }
+    let ip: std::net::Ipv6Addr = address.parse().map_err(|_| "Invalid client IPv6 address.")?;
+    let octets = ip.octets();
+    if octets[0..8] != [0xfd, 0x64, 0x00, 0x64, 0, 0, 0, 0] {
+        return Err("The assigned IPv6 address is outside the N-VPN ULA pool.".into());
+    }
+    Ok(())
+}
+
 fn validate_endpoint(value: &str) -> Result<(), String> {
     if value.len() > 260 || value.chars().any(|c| c.is_whitespace()) {
         return Err("The Entry endpoint is invalid.".into());
@@ -254,6 +268,7 @@ fn import_enrollment_profile(app: tauri::AppHandle, profile_json: String) -> Res
     validate_wireguard_key(&profile.server_public_key, "Entry public key")?;
     validate_wireguard_key(&profile.preshared_key, "one-time preshared key")?;
     validate_ipv4_in_client_pool(&profile.client_address)?;
+    validate_ipv6_in_client_pool(&profile.client_ipv6_address)?;
     validate_endpoint(&profile.endpoint)?;
     if profile.dns != "10.64.0.1" { return Err("The profile does not use the private N-VPN Exit DNS resolver.".into()); }
     if profile.allowed_ips != ["0.0.0.0/0", "::/0"] { return Err("The profile must route both IPv4 and IPv6 through the tunnel.".into()); }

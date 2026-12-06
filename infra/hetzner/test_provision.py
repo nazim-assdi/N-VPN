@@ -27,7 +27,7 @@ class ProvisioningTests(unittest.TestCase):
             PROVISION.validate_ssh_key("")
         with self.assertRaises(PROVISION.ProvisionError):
             PROVISION.validate_ssh_key("ssh-ed25519 bad")
-        blob = b"\\x00\\x00\\x00\\x0bssh-ed25519\\x00\\x00\\x00 " + bytes([7]) * 32
+        blob = bytes.fromhex("0000000b") + b"ssh-ed25519" + bytes.fromhex("00000020") + bytes([7]) * 32
         valid = "ssh-ed25519 " + __import__("base64").b64encode(blob).decode("ascii")
         self.assertEqual(PROVISION.validate_ssh_key(valid), valid)
 

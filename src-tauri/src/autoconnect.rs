@@ -302,7 +302,14 @@ EOF
   if [[ "$ACTION" == "enable" ]]; then
     systemctl enable nvpn-killswitch.service nvpn-tunnel.service
   fi
-  systemctl start nvpn-killswitch.service nvpn-tunnel.service
+  # Repair a missing nftables table without stopping an existing guard.
+  if ! "$NFT" list table inet nvpn_killswitch >/dev/null 2>&1; then
+    systemctl restart nvpn-killswitch.service
+  else
+    systemctl start nvpn-killswitch.service
+  fi
+  # Restart only the WireGuard interface; never remove the active kill switch.
+  systemctl restart nvpn-tunnel.service
   exit 0
 fi
 

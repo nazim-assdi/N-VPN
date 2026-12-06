@@ -68,6 +68,7 @@ func loadConfig() (nodeapi.Config, error) {
 		ExitPeerPublicKey: os.Getenv("NVPN_EXIT_PEER_PUBLIC_KEY"),
 		RosenpassUnit: env("NVPN_ROSENPASS_UNIT", "nvpn-rosenpass@entry-exit.service"),
 		DNSAddress: env("NVPN_DNS_ADDRESS", "10.64.0.1"),
+		Location: env("NVPN_LOCATION", "Assigned VPN gateway"),
 		ClientCIDR: env("NVPN_CLIENT_CIDR", "10.64.0.0/16"),
 		StatePath: env("NVPN_STATE_PATH", "/run/nvpn/clients.json"),
 		PSKDirectory: env("NVPN_PSK_DIRECTORY", "/run/nvpn/psk"),

@@ -109,11 +109,14 @@ func TestCheckReadyRequiresRosenpassPSKAndFreshExitHandshake(t *testing.T) {
 		if binary == "wg" && len(args) >= 3 && args[2] == "latest-handshakes" {
 			return []byte(cfg.ExitPeerPublicKey + "\t" + strconv.FormatInt(now, 10) + "\n"), nil
 		}
-		if binary == "ip" {
+if binary == "ip" {
+			if len(args) > 0 && args[0] == "-6" && len(args) > 1 && args[1] == "rule" {
+				return []byte("100: from fd64:64::/64 lookup 100\n"), nil
+			}
 			return []byte("default dev wg-exit scope link\n"), nil
 		}
-		if binary == "nft" {
-			return []byte("table inet nvpn_entry {\n chain forward { type filter hook forward priority -10;\n iifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\n iifname \"wg-client\" counter drop\n }\n}\n"), nil
+if binary == "nft" {
+			return []byte("table inet nvpn_entry {\n chain forward { type filter hook forward priority -10;\n iifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\n iifname \"wg-client\" oifname \"wg-exit\" ip6 saddr fd64:64::/64 counter accept\n iifname \"wg-client\" counter drop\n }\n}\n"), nil
 		}
 		return []byte("configured\n"), nil
 	}

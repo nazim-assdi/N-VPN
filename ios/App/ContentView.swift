@@ -4,6 +4,7 @@ import WireGuardKit
 private struct EnrollmentProfile: Decodable {
     let clientPublicKey: String
     let clientAddress: String
+    let clientIPv6Address: String
     let dns: String
     let endpoint: String
     let serverPublicKey: String
@@ -68,6 +69,7 @@ final class NVPNModel: ObservableObject {
                 throw NVPNError.profileKeyMismatch
             }
             guard profile.clientAddress.hasPrefix("10.64.") && profile.clientAddress.hasSuffix("/32"),
+                  profile.clientIPv6Address.hasPrefix("fd64:64::") && profile.clientIPv6Address.hasSuffix("/128"),
                   profile.dns == "10.64.0.1",
                   profile.allowedIPs == ["0.0.0.0/0", "::/0"],
                   (1280...1420).contains(profile.mtu),

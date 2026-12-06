@@ -42,7 +42,7 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "category": "Network",
+    "category": "Utility",
     "shortDescription": "N-VPN security control panel",
     "longDescription": "Cross-platform N-VPN control panel. A live VPN tunnel requires a deployed backend and native tunnel integration."
   }

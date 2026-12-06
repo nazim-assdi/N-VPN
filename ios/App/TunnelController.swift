@@ -42,9 +42,14 @@ final class TunnelController: ObservableObject {
         proto.providerConfiguration = ["ProfileKey": "wg-profile"]
         proto.includeAllNetworks = true
         proto.excludeLocalNetworks = false
-        proto.excludeAPNs = false
         #if os(iOS)
         if #available(iOS 16.4, *) {
+            proto.excludeAPNs = false
+            proto.excludeCellularServices = false
+        }
+        #elseif os(macOS)
+        if #available(macOS 13.3, *) {
+            proto.excludeAPNs = false
             proto.excludeCellularServices = false
         }
         #endif

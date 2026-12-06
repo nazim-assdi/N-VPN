@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 import NetworkExtension
 import WireGuardKit
 
@@ -30,12 +31,17 @@ final class TunnelController: ObservableObject {
 
         let loaded = try await loadManager() ?? NETunnelProviderManager()
         let proto = NETunnelProviderProtocol()
+        #if os(macOS)
+        proto.providerBundleIdentifier = "com.ntech.nvpn.mac.packet-tunnel"
+        #else
         proto.providerBundleIdentifier = "com.ntech.nvpn.ios.packet-tunnel"
+        #endif
         proto.serverAddress = "N-VPN"
         proto.providerConfiguration = ["ProfileKey": "wg-profile"]
         proto.includeAllNetworks = true
         proto.excludeLocalNetworks = false
-        proto.excludeAPNs = true
+        proto.excludeAPNs = false
+        proto.excludeCellularServices = false
 
         loaded.localizedDescription = "N-VPN"
         loaded.protocolConfiguration = proto
@@ -66,7 +72,7 @@ final class TunnelController: ObservableObject {
     }
 
     private func loadManager() async throws -> NETunnelProviderManager? {
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<NETunnelProviderManager?, Error>) in
             NETunnelProviderManager.loadAllFromPreferences { managers, error in
                 if let error { continuation.resume(throwing: error); return }
                 continuation.resume(returning: managers?.first(where: { $0.localizedDescription == "N-VPN" }))
@@ -75,7 +81,7 @@ final class TunnelController: ObservableObject {
     }
 
     private func save(_ manager: NETunnelProviderManager) async throws {
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             manager.saveToPreferences { error in
                 if let error { continuation.resume(throwing: error) }
                 else { continuation.resume(returning: ()) }
@@ -84,7 +90,7 @@ final class TunnelController: ObservableObject {
     }
 
     private func reload(_ manager: NETunnelProviderManager) async throws {
-        try await withCheckedThrowingContinuation { continuation in
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             manager.loadFromPreferences { error in
                 if let error { continuation.resume(throwing: error) }
                 else { continuation.resume(returning: ()) }

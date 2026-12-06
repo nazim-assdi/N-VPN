@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parent
 LOCATION_FILE = ROOT / "locations.json"
 BOOTSTRAP_FILE = ROOT / "bootstrap.sh"
 ENROLL_FILE = ROOT / "enroll-client.sh"
+VERIFY_FILE = ROOT / "verify-gateway.sh"
 
 def load_locations() -> dict[str, dict[str, str]]:
     payload = json.loads(LOCATION_FILE.read_text(encoding="utf-8"))
@@ -111,6 +112,7 @@ def validate_ssh_key(value: str) -> str:
 def render_user_data(location: dict[str, str]) -> str:
     bootstrap = BOOTSTRAP_FILE.read_text(encoding="utf-8")
     enroll = ENROLL_FILE.read_text(encoding="utf-8")
+    verify = VERIFY_FILE.read_text(encoding="utf-8")
     substitutions = {
         "@@LOCATION_ID@@": location["id"],
         "@@CITY@@": location["city"],
@@ -122,6 +124,7 @@ def render_user_data(location: dict[str, str]) -> str:
     files = [
         ("/usr/local/sbin/nvpn-bootstrap", bootstrap),
         ("/usr/local/sbin/nvpn-enroll-client", enroll),
+        ("/usr/local/sbin/nvpn-verify-gateway", verify),
     ]
     lines = ["#cloud-config", "package_update: false", "write_files:"]
     for path, content in files:

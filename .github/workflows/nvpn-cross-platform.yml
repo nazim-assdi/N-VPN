@@ -113,10 +113,19 @@ jobs:
           from pathlib import Path
           import sys
           header = Path(sys.argv[1])
+          if not header.is_file():
+              raise SystemExit(f"WireGuardKit C header not found: {header}")
+          header.chmod(0o644)
           content = header.read_text()
           if "#include <sys/types.h>" not in content:
-              content = content.replace('#include "key.h"', '#include <sys/types.h>\\n#include "key.h"', 1)
-              header.write_text(content)
+              updated = content.replace(
+                  '#include "key.h"',
+                  '#include <sys/types.h>\n#include "key.h"',
+                  1,
+              )
+              if updated == content:
+                  raise SystemExit('Expected key.h include not found in WireGuardKit C header')
+              header.write_text(updated)
           PY
       - name: Build iOS native Packet Tunnel app (unsigned)
         run: |
@@ -143,10 +152,19 @@ jobs:
           from pathlib import Path
           import sys
           header = Path(sys.argv[1])
+          if not header.is_file():
+              raise SystemExit(f"WireGuardKit C header not found: {header}")
+          header.chmod(0o644)
           content = header.read_text()
           if "#include <sys/types.h>" not in content:
-              content = content.replace('#include "key.h"', '#include <sys/types.h>\\n#include "key.h"', 1)
-              header.write_text(content)
+              updated = content.replace(
+                  '#include "key.h"',
+                  '#include <sys/types.h>\n#include "key.h"',
+                  1,
+              )
+              if updated == content:
+                  raise SystemExit('Expected key.h include not found in WireGuardKit C header')
+              header.write_text(updated)
           PY
       - name: Build macOS native Network Extension app (unsigned)
         run: |
@@ -161,10 +179,11 @@ jobs:
             ONLY_ACTIVE_ARCH=NO \
             CODE_SIGNING_ALLOWED=NO \
             build
-      - name: Package macOS app and Packet Tunnel extension
+      - name: Package macOS native VPN app as DMG
         run: |
           APP="$RUNNER_TEMP/nvpn-macos-derived/Build/Products/Release/NVPNMac.app"
           test -d "$APP"
+          hdiutil create -volname "N-VPN" -srcfolder "$APP" -ov -format UDZO "$RUNNER_TEMP/N-VPN-macOS-native-unsigned.dmg"
           ditto -c -k --sequesterRsrc --keepParent "$APP" "$RUNNER_TEMP/nvpn-macos-native-unsigned.zip"
       - name: Upload iOS native app
         uses: actions/upload-artifact@v4
@@ -173,7 +192,14 @@ jobs:
           path: ${{ runner.temp }}/nvpn-ios-native-unsigned.zip
           if-no-files-found: error
           retention-days: 14
-      - name: Upload macOS native app
+      - name: Upload macOS native VPN DMG (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvpn-macos-native-dmg-unsigned
+          path: ${{ runner.temp }}/N-VPN-macOS-native-unsigned.dmg
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload macOS native app archive
         uses: actions/upload-artifact@v4
         with:
           name: nvpn-macos-network-extension-unsigned

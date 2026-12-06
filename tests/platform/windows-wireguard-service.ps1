@@ -91,6 +91,10 @@ try {
     # Capture baseline reachability before a full-tunnel profile is installed.
     # If the hosted runner blocks a probe already, that probe is reported as
     # inconclusive rather than being misrepresented as a successful leak test.
+    $physicalRoute4 = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue |
+        Sort-Object RouteMetric | Select-Object -First 1
+    $physicalRoute6 = Get-NetRoute -AddressFamily IPv6 -DestinationPrefix "::/0" -ErrorAction SilentlyContinue |
+        Sort-Object RouteMetric | Select-Object -First 1
     $baseline = @{
         IPv4Tcp = Test-TcpReachability -Address "1.1.1.1" -Port 443
         IPv4Dns = Test-DnsUdpReachability -Address "1.1.1.1"
@@ -162,13 +166,36 @@ PersistentKeepalive = 25
     Set-ServiceStartMode -Mode auto
     Write-Host "PASS - tunnel service remains resident and boot-start enabled after restart"
 
-    # WireGuard for Windows applies its WFP kill-switch to full-tunnel profiles.
+    # Install more-specific host routes through the original physical adapter.
+    # This deliberately bypasses the WireGuard /1 split-default routes, so the
+    # WFP kill-switch—not merely tunnel route selection—must block physical egress.
+    $forcedIPv4 = $false
+    $forcedIPv6 = $false
+    if (($baseline.IPv4Tcp -or $baseline.IPv4Dns) -and $physicalRoute4 -and $physicalRoute4.NextHop -ne "0.0.0.0") {
+        try {
+            $null = New-NetRoute -DestinationPrefix "1.1.1.1/32" -InterfaceIndex $physicalRoute4.InterfaceIndex -NextHop $physicalRoute4.NextHop -RouteMetric 1 -PolicyStore ActiveStore -ErrorAction Stop
+            $forcedIPv4 = $true
+            Write-Host "PASS - added direct physical IPv4 host route to bypass the VPN split default"
+        } catch {
+            Write-Warning "INCONCLUSIVE - could not add the direct physical IPv4 host route: $_"
+        }
+    }
+    if (($baseline.IPv6Tcp -or $baseline.IPv6Dns) -and $physicalRoute6 -and $physicalRoute6.NextHop -ne "::") {
+        try {
+            $null = New-NetRoute -DestinationPrefix "2606:4700:4700::1111/128" -InterfaceIndex $physicalRoute6.InterfaceIndex -NextHop $physicalRoute6.NextHop -RouteMetric 1 -PolicyStore ActiveStore -ErrorAction Stop
+            $forcedIPv6 = $true
+            Write-Host "PASS - added direct physical IPv6 host route to bypass the VPN split default"
+        } catch {
+            Write-Warning "INCONCLUSIVE - could not add the direct physical IPv6 host route: $_"
+        }
+    }
+
     # Probe direct physical egress by IP (not through the system DNS resolver).
     $checks = @(
-        @{ Name = "IPv4 TCP"; Baseline = $baseline.IPv4Tcp; Address = "1.1.1.1"; Kind = "tcp" },
-        @{ Name = "IPv4 DNS/UDP"; Baseline = $baseline.IPv4Dns; Address = "1.1.1.1"; Kind = "dns" },
-        @{ Name = "IPv6 TCP"; Baseline = $baseline.IPv6Tcp; Address = "2606:4700:4700::1111"; Kind = "tcp" },
-        @{ Name = "IPv6 DNS/UDP"; Baseline = $baseline.IPv6Dns; Address = "2606:4700:4700::1111"; Kind = "dns" }
+        @{ Name = "IPv4 TCP"; Baseline = ($baseline.IPv4Tcp -and $forcedIPv4); Address = "1.1.1.1"; Kind = "tcp" },
+        @{ Name = "IPv4 DNS/UDP"; Baseline = ($baseline.IPv4Dns -and $forcedIPv4); Address = "1.1.1.1"; Kind = "dns" },
+        @{ Name = "IPv6 TCP"; Baseline = ($baseline.IPv6Tcp -and $forcedIPv6); Address = "2606:4700:4700::1111"; Kind = "tcp" },
+        @{ Name = "IPv6 DNS/UDP"; Baseline = ($baseline.IPv6Dns -and $forcedIPv6); Address = "2606:4700:4700::1111"; Kind = "dns" }
     )
     foreach ($check in $checks) {
         if (-not $check.Baseline) {
@@ -201,6 +228,8 @@ PersistentKeepalive = 25
     Write-Host "PASS - Windows service and egress integration checks completed"
 }
 finally {
+    Remove-NetRoute -DestinationPrefix "1.1.1.1/32" -Confirm:$false -ErrorAction SilentlyContinue
+    Remove-NetRoute -DestinationPrefix "2606:4700:4700::1111/128" -Confirm:$false -ErrorAction SilentlyContinue
     if ($installedTunnel -and (Test-Path $wireguardExe)) {
         try {
             Stop-Service -Name $serviceName -Force -ErrorAction SilentlyContinue

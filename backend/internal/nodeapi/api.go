@@ -566,8 +566,18 @@ func (a *API) RestorePeers(ctx context.Context) error {
 		if ip == nil || ip.To4() == nil || !a.clientNetwork().Contains(ip.To4()) || ip.Equal(net.ParseIP(a.cfg.DNSAddress)) {
 			return errors.New("runtime peer state contains an invalid client address")
 		}
+		ipv6Address := client.IPv6Address
+		if ipv6Address == "" {
+			ipv6Address, err = allocateClientIPv6Address(client.Address)
+			if err != nil {
+				return errors.New("runtime peer state contains an invalid IPv6 client address")
+			}
+		}
+		if !validClientIPv6Address(ipv6Address) {
+			return errors.New("runtime peer state contains an invalid IPv6 client address")
+		}
 		if _, err := a.run(ctx, "wg", "set", a.cfg.InterfaceName, "peer", client.PublicKey,
-			"preshared-key", client.PSKPath, "allowed-ips", client.Address+"/32,"+client.IPv6Address); err != nil {
+			"preshared-key", client.PSKPath, "allowed-ips", client.Address+"/32,"+ipv6Address); err != nil {
 			return errors.New("failed to restore a runtime WireGuard peer")
 		}
 	}

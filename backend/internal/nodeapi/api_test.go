@@ -93,3 +93,41 @@ func TestRecentHandshakeMustMatchExitPeer(t *testing.T) {
 	if !hasRecentPeerHandshake(fresh,peer,180*time.Second) { t.Fatal("fresh peer handshake should pass") }
 	if hasRecentPeerHandshake([]byte(peer+"\t0\n"),peer,180*time.Second) { t.Fatal("zero handshake timestamp must fail") }
 }
+
+func TestCheckReadyRequiresRosenpassPSKAndFreshExitHandshake(t *testing.T) {
+	cfg := testConfig(t)
+	pskBytes := make([]byte, 32)
+	pskBytes[0] = 11
+	psk := base64.StdEncoding.EncodeToString(pskBytes)
+	now := time.Now().Unix()
+
+	runner := func(_ context.Context, binary string, args ...string) ([]byte, error) {
+		if binary == "wg" && len(args) >= 3 && args[2] == "preshared-keys" {
+			return []byte(cfg.ExitPeerPublicKey + "\\t" + psk + "\\n"), nil
+		}
+		if binary == "wg" && len(args) >= 3 && args[2] == "latest-handshakes" {
+			return []byte(cfg.ExitPeerPublicKey + "\\t" + strconv.FormatInt(now, 10) + "\\n"), nil
+		}
+		return []byte("configured\\n"), nil
+	}
+	api, err := New(cfg, runner)
+	if err != nil { t.Fatal(err) }
+	if err := api.checkReady(context.Background()); err != nil {
+		t.Fatalf("valid two-hop node should be ready: %v", err)
+	}
+
+	staleRunner := func(_ context.Context, binary string, args ...string) ([]byte, error) {
+		if binary == "wg" && len(args) >= 3 && args[2] == "preshared-keys" {
+			return []byte(cfg.ExitPeerPublicKey + "\\t" + psk + "\\n"), nil
+		}
+		if binary == "wg" && len(args) >= 3 && args[2] == "latest-handshakes" {
+			return []byte(cfg.ExitPeerPublicKey + "\\t0\\n"), nil
+		}
+		return []byte("configured\\n"), nil
+	}
+	staleAPI, err := New(cfg, staleRunner)
+	if err != nil { t.Fatal(err) }
+	if err := staleAPI.checkReady(context.Background()); err == nil {
+		t.Fatal("node with no recent Entry-to-Exit handshake must not be ready")
+	}
+}

@@ -1,5 +1,6 @@
 import { ArrowRight, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { DEPLOYMENT_STATUS } from '../core/deploymentStatus';
 import {
   VPN_SERVERS,
   countryCodeToFlag,
@@ -55,16 +56,21 @@ export function LocationsView({
 
   return (
     <div className="space-y-6">
+      {!DEPLOYMENT_STATUS.serverRegistryProvisioned && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/20 dark:text-amber-100">
+          This is a sample country directory, not a live VPN server list. Latency, capacity and relay availability are unverified; selecting a country only changes the preview.
+        </div>
+      )}
       <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-              Global Country & Bridge Directory ({VPN_SERVERS.length} Countries)
+              Sample Country Directory ({VPN_SERVERS.length} Countries)
             </h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               {doubleEncryption
-                ? `Double-Encryption active: ${entryServer.country} (${entryServer.countryCode}) -> ${exitServer.country} (${exitServer.countryCode})`
-                : `Active exit location: ${exitServer.country} · ${exitServer.city}`}
+                ? `Two-hop preview: ${entryServer.country} (${entryServer.countryCode}) -> ${exitServer.country} (${exitServer.countryCode})`
+                : `Selected destination preview: ${exitServer.country} · ${exitServer.city}`}
             </p>
           </div>
 
@@ -89,7 +95,7 @@ export function LocationsView({
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
               }`}
             >
-              Double-Encryption
+              Two-Hop Preview
             </button>
           </div>
         </div>
@@ -174,7 +180,7 @@ export function LocationsView({
             </div>
 
             <span className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-              Showing {filteredServers.length} of {VPN_SERVERS.length} countries
+              Showing {filteredServers.length} of {VPN_SERVERS.length} sample countries
             </span>
           </div>
         </div>
@@ -230,12 +236,12 @@ export function LocationsView({
                         </span>
                         {isExit && (
                           <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                            · {doubleEncryption ? 'Active Exit' : 'Active Node'}
+                            · Selected Preview
                           </span>
                         )}
                         {isEntry && (
                           <span className="text-xs font-medium text-blue-700 dark:text-blue-400">
-                            · Active Entry
+                            · Selected Entry Preview
                           </span>
                         )}
                       </div>
@@ -243,7 +249,7 @@ export function LocationsView({
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         {server.jurisdictionNote}
                         {' · '}
-                        {server.supportsObfs ? 'Obfuscated Bridge Ready' : 'Standard WireGuard'}
+                        {server.supportsObfs ? 'Obfuscation provisioned' : 'No verified relay capability'}
                         {server.supportsDoubleHop ? ' · Multi-Hop' : ''}
                         {server.supportsP2P ? ' · P2P' : ''}
                       </p>
@@ -252,9 +258,9 @@ export function LocationsView({
 
                   <div className="flex flex-wrap items-center gap-4 shrink-0 pl-8 sm:pl-0">
                     <div className="flex items-center gap-4 font-mono text-xs text-slate-600 tabular-nums dark:text-slate-400">
-                      <span>{server.latencyMs} ms</span>
-                      <span>{server.loadPct}% load</span>
-                      <span>{server.bandwidthGbps}G</span>
+                      <span>Sample ping: {server.latencyMs} ms</span>
+                      <span>Live load: unavailable</span>
+                      <span>Capacity: unverified</span>
                     </div>
 
                     {doubleEncryption ? (
@@ -294,7 +300,7 @@ export function LocationsView({
                             : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'
                         }`}
                       >
-                        {isExit ? 'Connected' : 'Connect'}
+                        {isExit ? 'Selected' : 'Select'}
                         {!isExit && <ArrowRight className="h-3.5 w-3.5" />}
                       </button>
                     )}

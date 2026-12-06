@@ -60,8 +60,15 @@ final class SecureConfigStore {
         }
     }
 
-    static void clear(Context context) {
-        prefs(context).edit().remove(VALUE_KEY).commit();
+    static void clear(Context context) throws Exception {
+        if (!prefs(context).edit().remove(VALUE_KEY).commit()) {
+            throw new IllegalStateException("Encrypted profile could not be removed from local storage");
+        }
+        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+        keyStore.load(null);
+        if (keyStore.containsAlias(KEY_ALIAS)) {
+            keyStore.deleteEntry(KEY_ALIAS);
+        }
     }
 
     private static SharedPreferences prefs(Context context) {

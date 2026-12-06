@@ -274,6 +274,9 @@ fn sha256_digest(data: &[u8]) -> [u8; 32] {
 
 #[tauri::command]
 fn import_enrollment_profile(app: tauri::AppHandle, profile_json: String) -> Result<String, String> {
+    if tunnel_interface_exists() {
+        return Err("Disconnect the current tunnel before replacing its enrollment profile.".into());
+    }
     if profile_json.len() > 16 * 1024 { return Err("Enrollment profile is too large.".into()); }
     let profile: EnrollmentProfile = serde_json::from_str(&profile_json).map_err(|_| "Enrollment profile JSON is invalid or contains unsupported fields.".to_string())?;
     let private_key = read_private_key(&app)?;

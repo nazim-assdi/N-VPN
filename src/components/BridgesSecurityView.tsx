@@ -1,5 +1,6 @@
 import { Check, Copy, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { SecurityArchitecturePanel } from './SecurityArchitecturePanel';
 import {
   OBFUSCATION_META,
   validateBridgeLine,
@@ -32,17 +33,17 @@ const CIPHER_OPTIONS: { id: CipherSuite; title: string; detail: string }[] = [
   {
     id: 'chacha20-x25519',
     title: 'ChaCha20-Poly1305 + X25519',
-    detail: 'Hardware-agnostic high-speed stream cipher with Noise_IKpsk2 forward secrecy.',
+    detail: 'WireGuard authenticated encryption. A real native tunnel and provisioned peer are required; this web UI does not activate it.',
   },
   {
     id: 'double-chacha20-aes256gcm',
-    title: 'Double-Encryption (ChaCha20 + AES-256-GCM)',
-    detail: 'Dual asymmetric tunnel wrapping inner AES-256-GCM inside outer ChaCha20-Poly1305.',
+    title: 'Two-node Multi-Hop (requires provisioned relays)',
+    detail: 'Two separately provisioned relay hops and routing rules are required. The current UI selection is not a live double VPN.',
   },
   {
     id: 'pq-kyber-chacha20',
-    title: 'Post-Quantum Hybrid (ML-KEM-768 + ChaCha20)',
-    detail: 'Quantum-resistant pre-shared key exchange protecting against harvest-now-decrypt-later.',
+    title: 'Post-Quantum Hybrid (Rosenpass / ML-KEM)',
+    detail: 'Requires a compatible hybrid key-exchange service on both peers. A random pre-shared key alone is not post-quantum.',
   },
 ];
 
@@ -111,6 +112,7 @@ export function BridgesSecurityView({
   return (
     <div className="space-y-6">
       {/* Obfuscation Transport Protocol */}
+      <SecurityArchitecturePanel />
       <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
           Obfuscated Bridges & Firewall Bypass
@@ -333,11 +335,11 @@ export function BridgesSecurityView({
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-                Strict Zero-Logs & Split Tunnel
+                Session Hygiene & Split Tunnel
               </h2>
             </div>
             <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              No connection timestamps, source IPs, DNS queries, or session tokens are stored in browser localStorage or server disks.
+              This browser UI does not collect traffic logs itself, but it cannot verify whether a deployed server stores logs or uses RAM-only storage.
             </p>
 
             <form onSubmit={handleAddSplitApp} className="mt-4 flex gap-2">

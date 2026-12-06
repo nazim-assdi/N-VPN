@@ -1,0 +1,114 @@
+name: NVPN
+options:
+  bundleIdPrefix: com.ntech.nvpn
+  deploymentTarget:
+    iOS: "16.0"
+    macOS: "13.0"
+  createIntermediateGroups: true
+packages:
+  WireGuardApple:
+    url: https://git.zx2c4.com/wireguard-apple
+    branch: master
+targets:
+  WireGuardGoBridgeiOS:
+    type: aggregate
+    platform: iOS
+    preBuildScripts:
+      - name: Build WireGuard Go backend
+        script: |
+          BRIDGE_DIR="${BUILD_DIR%Build/*}SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitGo"
+          GO_PLATFORM=iphoneos
+          if [ ! -d "$BRIDGE_DIR" ]; then echo "WireGuardKitGo checkout missing"; exit 1; fi
+          make -C "$BRIDGE_DIR" build PLATFORM_NAME="$GO_PLATFORM" SDKROOT="$SDKROOT" ARCHS="$ARCHS" CONFIGURATION_BUILD_DIR="$BUILT_PRODUCTS_DIR" CONFIGURATION_TEMP_DIR="$TARGET_TEMP_DIR"
+  NVPNPacketTunneliOS:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ios/PacketTunnel
+      - path: ios/Shared
+    dependencies:
+      - package: WireGuardApple
+        product: WireGuardKit
+      - target: WireGuardGoBridgeiOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ntech.nvpn.ios.packet-tunnel
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+        INFOPLIST_KEY_NSExtension_NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).PacketTunnelProvider"
+        INFOPLIST_KEY_NVPNKeychainGroup: "$(AppIdentifierPrefix)com.ntech.nvpn.shared"
+        CODE_SIGN_ENTITLEMENTS: ios/PacketTunnel/PacketTunnel.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        LIBRARY_SEARCH_PATHS: "$(inherited) $(BUILT_PRODUCTS_DIR)"
+        SWIFT_VERSION: "5.9"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+  NVPNiOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: ios/App
+      - path: ios/Shared
+    dependencies:
+      - target: NVPNPacketTunneliOS
+      - package: WireGuardApple
+        product: WireGuardKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ntech.nvpn.ios
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NVPNKeychainGroup: "$(AppIdentifierPrefix)com.ntech.nvpn.shared"
+        CODE_SIGN_ENTITLEMENTS: ios/App/NVPN.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.9"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        LIBRARY_SEARCH_PATHS: "$(inherited) $(BUILT_PRODUCTS_DIR)"
+  WireGuardGoBridgeMac:
+    type: aggregate
+    platform: macOS
+    preBuildScripts:
+      - name: Build WireGuard Go backend
+        script: |
+          BRIDGE_DIR="${BUILD_DIR%Build/*}SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitGo"
+          if [ ! -d "$BRIDGE_DIR" ]; then echo "WireGuardKitGo checkout missing"; exit 1; fi
+          make -C "$BRIDGE_DIR" build PLATFORM_NAME=macosx SDKROOT="$SDKROOT" ARCHS="$ARCHS" CONFIGURATION_BUILD_DIR="$BUILT_PRODUCTS_DIR" CONFIGURATION_TEMP_DIR="$TARGET_TEMP_DIR"
+  NVPNPacketTunnelMac:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: ios/PacketTunnel
+      - path: ios/Shared
+    dependencies:
+      - package: WireGuardApple
+        product: WireGuardKit
+      - target: WireGuardGoBridgeMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ntech.nvpn.mac.packet-tunnel
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.networkextension.packet-tunnel
+        INFOPLIST_KEY_NSExtension_NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).PacketTunnelProvider"
+        INFOPLIST_KEY_NVPNKeychainGroup: "$(AppIdentifierPrefix)com.ntech.nvpn.shared"
+        CODE_SIGN_ENTITLEMENTS: ios/PacketTunnel/PacketTunnel-mac.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        LIBRARY_SEARCH_PATHS: "$(inherited) $(BUILT_PRODUCTS_DIR)"
+        SWIFT_VERSION: "5.9"
+        MACOSX_DEPLOYMENT_TARGET: "13.0"
+  NVPNMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: ios/App
+      - path: ios/Shared
+    dependencies:
+      - target: NVPNPacketTunnelMac
+      - package: WireGuardApple
+        product: WireGuardKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ntech.nvpn.mac
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NVPNKeychainGroup: "$(AppIdentifierPrefix)com.ntech.nvpn.shared"
+        CODE_SIGN_ENTITLEMENTS: ios/App/NVPN-mac.entitlements
+        SWIFT_VERSION: "5.9"
+        MACOSX_DEPLOYMENT_TARGET: "13.0"
+        LIBRARY_SEARCH_PATHS: "$(inherited) $(BUILT_PRODUCTS_DIR)"

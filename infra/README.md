@@ -45,25 +45,25 @@ Entry's wg-exit peer must allow 0.0.0.0/0; Exit's peer back to Entry must allow 
 
 After the interfaces are up, run as root:
 
-    sudo NVPN_CLIENT_IF=wg-client NVPN_EXIT_IF=wg-exit infra/scripts/configure-entry-routing.sh
+    sudo env NVPN_CLIENT_IF=wg-client NVPN_EXIT_IF=wg-exit bash infra/scripts/configure-entry-routing.sh
 
 The script creates only its own named nftables table and rule-priority/table pair. Inspect existing policy routing first; the script refuses if priority 100 or table 100 is already occupied. Do not run on a production server without console/out-of-band recovery access.
 
 ## Exit NAT and firewall
 
-Run as root with the real public/WAN interface:
+Run as root with the real public/WAN interface. Configure the provider firewall separately for the intended WireGuard and Rosenpass UDP ports:
 
-    sudo NVPN_EXIT_IF=wg-exit NVPN_WAN_IF=eth0 infra/scripts/configure-exit-firewall.sh
+    sudo env NVPN_EXIT_IF=wg-exit NVPN_WAN_IF=eth0 bash infra/scripts/configure-exit-firewall.sh
 
 This creates only the dedicated N-VPN tables. The provider firewall must also permit UDP 51821 and the chosen SSH/management path. Keep host input policy under your existing firewall manager.
 
 ## DNS on Exit
 
-Install Unbound and use templates/unbound-nvpn.conf.example. Bind only to 10.64.0.1, allow only 10.64.0.0/16, and keep recursion inaccessible from public WAN. Verify DNS resolution from an enrolled client before enabling production enrollment.
+Install Unbound and use templates/unbound-nvpn.conf.example. Bind only to 10.64.0.1, allow only 10.64.0.0/16, and keep recursion inaccessible from public WAN. On the Exit host firewall, allow UDP and TCP port 53 only from 10.64.0.0/16 arriving on wg-exit to local address 10.64.0.1; never expose port 53 on the WAN. Verify DNS resolution from an enrolled client before enabling production enrollment.
 
 ## Rosenpass (Entry <-> Exit)
 
-Generate a separate Rosenpass keypair on each server into /run/nvpn/rosenpass (tmpfs). Exchange public key files out-of-band; never exchange secret keys. Copy systemd/nvpn-rosenpass@.service to /etc/systemd/system/ and create the instance environment file under /run/nvpn/rosenpass/. Set local secret/public key files, remote public key file, a numeric remote Rosenpass IP:port, WireGuard device, WireGuard peer key and peer AllowedIPs for the exact topology. Do not hard-code the remote WireGuard endpoint on the responding side; WireGuard learns it from the authenticated handshake. Start the unit at both ends.
+Generate a separate Rosenpass keypair on each server into /run/nvpn/rosenpass (tmpfs) by running sudo bash infra/scripts/prepare-rosenpass-keys.sh on each node. Exchange public key files out-of-band; never exchange secret keys. Open UDP port 9999 between Entry and Exit at the provider firewalls. Copy systemd/nvpn-rosenpass@.service to /etc/systemd/system/ and create the instance environment file under /run/nvpn/rosenpass/. Set local secret/public key files, remote public key file, a numeric remote Rosenpass IP:port, WireGuard device, WireGuard peer key and peer AllowedIPs for the exact topology. Do not hard-code the remote WireGuard endpoint on the responding side; WireGuard learns it from the authenticated handshake. Start the unit at both ends.
 
 Rosenpass's peer wireguard mode directly installs the exchanged secret as the WireGuard PSK. Use numeric peer IP addresses for the low-level peer endpoint in the current CLI mode; test the exact invocation against the installed version. The upstream manual documents the command syntax: https://rosenpass.eu/docs/rosenpass-tool/manuals/rosenpass/. The N-VPN unit template is a starting point; check it against the installed Rosenpass version's --help and manual before enabling it.
 

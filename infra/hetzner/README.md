@@ -26,7 +26,7 @@ Creating a server is a billable action. The provisioner deliberately requires th
 You need:
 - A Hetzner Cloud account and a project with billing enabled.
 - A project-scoped Hetzner Cloud API token with permission to manage servers, firewalls and SSH keys.
-- An SSH public key for administrator access.
+- An OpenSSH Ed25519 public key for administrator access.
 - Your administrator's public IP/CIDR range, for example `["203.0.113.10/32"]`. Use your real fixed IP; do not open SSH to the whole Internet.
 
 No API token, SSH key or billing account is stored in this repository. Never paste secrets into source files or chat.

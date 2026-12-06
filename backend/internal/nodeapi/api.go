@@ -422,7 +422,16 @@ func (a *API) deleteClient(w http.ResponseWriter, r *http.Request) {
 	}
 	a.state.Clients = append(a.state.Clients[:index], a.state.Clients[index+1:]...)
 	if err := a.saveState(); err != nil {
-		writeError(w, http.StatusInternalServerError, "peer removed from tunnel but runtime state update failed")
+		a.state.Clients = append(a.state.Clients, Client{})
+		copy(a.state.Clients[index+1:], a.state.Clients[index:])
+		a.state.Clients[index] = client
+		_, rollbackErr := a.run(r.Context(), "wg", "set", a.cfg.InterfaceName, "peer", publicKey,
+			"preshared-key", client.PSKPath, "allowed-ips", client.Address+"/32")
+		if rollbackErr != nil {
+			writeError(w, http.StatusInternalServerError, "state update failed and WireGuard peer rollback failed; operator repair is required")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "state update failed; peer removal was rolled back")
 		return
 	}
 	if client.PSKPath != "" {

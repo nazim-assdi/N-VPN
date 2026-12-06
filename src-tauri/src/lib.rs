@@ -83,6 +83,10 @@ fn wg_binary() -> Result<PathBuf, String> {
         }
         return Err("Install the wireguard-tools package before generating a device key.".into());
     }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        Err("Native WireGuard commands for this platform are provided by its platform-specific VPN extension.".into())
+    }
 }
 
 fn wireguard_binary() -> Result<PathBuf, String> {
@@ -155,7 +159,7 @@ fn validate_ipv4_in_client_pool(cidr: &str) -> Result<(), String> {
 }
 
 fn validate_endpoint(value: &str) -> Result<(), String> {
-    if value.len() > 260 || value.contains(['\n', '\r', ' ', '\t']) {
+    if value.len() > 260 || value.chars().any(|c| c.is_whitespace()) {
         return Err("The Entry endpoint is invalid.".into());
     }
     let (host, port) = if value.starts_with('[') {
@@ -234,7 +238,6 @@ fn import_enrollment_profile(app: tauri::AppHandle, profile_json: String) -> Res
     if profile_json.len() > 16 * 1024 { return Err("Enrollment profile is too large.".into()); }
     let profile: EnrollmentProfile = serde_json::from_str(&profile_json).map_err(|_| "Enrollment profile JSON is invalid or contains unsupported fields.".to_string())?;
     let private_key = read_private_key(&app)?;
-    let public_key_path = app_directory(&app)?.join("device.pub");
     let wg = wg_binary()?;
     let mut child = Command::new(&wg).arg("pubkey").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
         .spawn().map_err(|e| format!("Could not verify this device key: {e}"))?;
@@ -252,7 +255,7 @@ fn import_enrollment_profile(app: tauri::AppHandle, profile_json: String) -> Res
     if profile.allowed_ips != ["0.0.0.0/0"] { return Err("Only the full IPv4 VPN route is allowed in this release.".into()); }
     if !(1280..=1420).contains(&profile.mtu) { return Err("The profile MTU is outside the supported range.".into()); }
     let location = profile.location.as_deref().unwrap_or("Assigned VPN gateway").trim();
-    if location.len() > 80 || location.contains(['\n', '\r']) { return Err("The VPN location label is invalid.".into()); }
+    if location.len() > 80 || location.chars().any(|c| c == '\n' || c == '\r') { return Err("The VPN location label is invalid.".into()); }
 
     let config = format!(
         "[Interface]\nPrivateKey = {private_key}\nAddress = {}\nDNS = {}\nMTU = {}\n\n[Peer]\nPublicKey = {}\nPresharedKey = {}\nAllowedIPs = 0.0.0.0/0\nEndpoint = {}\nPersistentKeepalive = 25\n",
@@ -273,7 +276,8 @@ fn tunnel_interface_exists() -> bool {
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let output = Command::new("ip").args(["link", "show", "nvpn0"]).output();
+        let Ok(wg) = wg_binary() else { return false; };
+        let output = Command::new(wg).args(["show", "nvpn0"]).output();
         output.map(|o| o.status.success()).unwrap_or(false)
     }
 }
@@ -300,7 +304,7 @@ fn connect_native(path: &Path) -> Result<(), String> {
 }
 
 #[cfg(target_os = "windows")]
-fn disconnect_native() -> Result<(), String> {
+fn disconnect_native(_path: &Path) -> Result<(), String> {
     let wireguard = wireguard_binary()?;
     successful_output(&wireguard, &["/uninstalltunnelservice", "nvpn0"], "WireGuard tunnel removal")?;
     Ok(())
@@ -325,10 +329,10 @@ fn connect_native(path: &Path) -> Result<(), String> {
 }
 
 #[cfg(target_os = "linux")]
-fn disconnect_native() -> Result<(), String> {
+fn disconnect_native(path: &Path) -> Result<(), String> {
     let tool = ["/usr/bin/wg-quick", "/usr/sbin/wg-quick", "/bin/wg-quick"].iter().map(PathBuf::from).find(|p| p.is_file())
         .ok_or("Install wireguard-tools before disconnecting.")?;
-    run_privileged(&tool, &["down", "/etc/nvpn/nvpn0.conf"], "WireGuard disconnection")
+    run_privileged(&tool, &["down", path.to_str().ok_or("Invalid tunnel path.")?], "WireGuard disconnection")
 }
 
 #[cfg(target_os = "macos")]
@@ -363,18 +367,20 @@ fn connect_native(path: &Path) -> Result<(), String> {
 }
 
 #[cfg(target_os = "macos")]
-fn disconnect_native() -> Result<(), String> {
+fn disconnect_native(path: &Path) -> Result<(), String> {
     let tool = wg_quick_binary()?;
-    let config = config_path_from_default()?;
-    let command = format!("{} down {}", shell_quote(tool.to_str().ok_or("Invalid wg-quick path.")?), shell_quote(config.to_str().ok_or("Invalid tunnel path.")?));
+    let command = format!("{} down {}", shell_quote(tool.to_str().ok_or("Invalid wg-quick path.")?), shell_quote(path.to_str().ok_or("Invalid tunnel path.")?));
     run_admin_script(&command, "WireGuard disconnection")
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-fn config_path_from_default() -> Result<PathBuf, String> {
-    // wg-quick accepts an absolute .conf path on both supported systems.
-    std::env::current_exe().map(|p| p.parent().unwrap_or(Path::new("/")).join("nvpn0.conf"))
-        .or_else(|_| Err("Cannot resolve tunnel configuration path.".into()))
+#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+fn connect_native(_path: &Path) -> Result<(), String> {
+    Err("This build requires the native Network Extension client for this platform.".into())
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+fn disconnect_native(_path: &Path) -> Result<(), String> {
+    Err("This build requires the native Network Extension client for this platform.".into())
 }
 
 #[tauri::command]
@@ -389,7 +395,8 @@ fn connect_tunnel(app: tauri::AppHandle) -> Result<TunnelStatus, String> {
 #[tauri::command]
 fn disconnect_tunnel(app: tauri::AppHandle) -> Result<TunnelStatus, String> {
     if !tunnel_interface_exists() { return Ok(get_tunnel_status(app)); }
-    disconnect_native()?;
+    let path = config_path(&app)?;
+    disconnect_native(&path)?;
     Ok(get_tunnel_status(app))
 }
 

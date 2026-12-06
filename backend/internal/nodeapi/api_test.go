@@ -6,19 +6,25 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func testConfig(t *testing.T) Config {
 	t.Helper()
 	root := t.TempDir()
+	exitKeyBytes := make([]byte,32)
+	exitKeyBytes[0]=9
 	return Config{
 		ListenAddr:"127.0.0.1:0",
 		AdminToken:strings.Repeat("t",48),
 		InterfaceName:"wg-client",
 		ExitInterface:"wg-exit",
 		PublicEndpoint:"vpn.example.test:51820",
+		ExitPeerPublicKey:base64.StdEncoding.EncodeToString(exitKeyBytes),
+		RosenpassUnit:"nvpn-rosenpass@entry-exit.service",
 		DNSAddress:"10.64.0.1",
 		ClientCIDR:"10.64.0.0/16",
 		StatePath:filepath.Join(root,"state","clients.json"),
@@ -29,12 +35,12 @@ func testConfig(t *testing.T) Config {
 
 func TestValidatePublicKey(t *testing.T) {
 	zero := base64.StdEncoding.EncodeToString(make([]byte,32))
-	if _,err := ValidatePublicKey(zero); err == nil { t.Fatal("zero key must be rejected") }
+	if _,err:=ValidatePublicKey(zero); err == nil { t.Fatal("zero key must be rejected") }
 	raw := make([]byte,32); raw[0]=7
 	valid := base64.StdEncoding.EncodeToString(raw)
 	got,err := ValidatePublicKey(valid)
 	if err != nil || got != valid { t.Fatalf("valid key rejected: %v",err) }
-	if _,err := ValidatePublicKey("not-a-key"); err == nil { t.Fatal("malformed key must be rejected") }
+	if _,err:=ValidatePublicKey("not-a-key"); err == nil { t.Fatal("malformed key must be rejected") }
 }
 
 func TestLoopbackBindingRequired(t *testing.T) {
@@ -42,7 +48,7 @@ func TestLoopbackBindingRequired(t *testing.T) {
 	if _,err:=New(cfg,nil); err == nil { t.Fatal("non-loopback binding must be rejected") }
 }
 
-func TestAddressAllocationSkipsDNSAndExistingClients(t *testing.T) {
+func TestAddressAllocationSkipsReservedDNSAndExistingClients(t *testing.T) {
 	a,err:=New(testConfig(t),nil); if err!=nil { t.Fatal(err) }
 	first,err:=a.allocateAddress(); if err!=nil { t.Fatal(err) }
 	if first!="10.64.0.2" { t.Fatalf("unexpected first address: %s",first) }
@@ -59,7 +65,7 @@ func TestHealthAndAuthorization(t *testing.T) {
 	if resp.Header.Get("Cache-Control")=="" { t.Fatal("no-store header missing") }
 	req,_:=http.NewRequest(http.MethodGet,server.URL+"/v1/clients",nil)
 	resp2,err:=http.DefaultClient.Do(req); if err!=nil { t.Fatal(err) }; defer resp2.Body.Close()
-	if resp2.StatusCode!=http.StatusUnauthorized { t.Fatalf("unauthenticated request status=%d",resp2.StatusCode) }
+	if resp2.StatusCode!=http.StatusUnauthorized { t.Fatalf("unauthenticated status=%d",resp2.StatusCode) }
 }
 
 func TestStateFileCreatedWithRestrictedPermissions(t *testing.T) {
@@ -67,4 +73,23 @@ func TestStateFileCreatedWithRestrictedPermissions(t *testing.T) {
 	if err:=a.saveState(); err!=nil { t.Fatal(err) }
 	info,err:=os.Stat(cfg.StatePath); if err!=nil { t.Fatal(err) }
 	if info.Mode().Perm()!=0600 { t.Fatalf("state permissions=%o, want 600",info.Mode().Perm()) }
+}
+
+func TestRosenpassPresharedKeyMustBeInstalled(t *testing.T) {
+	peerBytes:=make([]byte,32); peerBytes[0]=3
+	peer:=base64.StdEncoding.EncodeToString(peerBytes)
+	pskBytes:=make([]byte,32); pskBytes[0]=5
+	psk:=base64.StdEncoding.EncodeToString(pskBytes)
+	if !hasPeerPresharedKey([]byte(peer+"\t"+psk+"\n"),peer) { t.Fatal("valid peer PSK should be detected") }
+	zero:=base64.StdEncoding.EncodeToString(make([]byte,32))
+	if hasPeerPresharedKey([]byte(peer+"\t"+zero+"\n"),peer) { t.Fatal("all-zero PSK must fail") }
+}
+
+func TestRecentHandshakeMustMatchExitPeer(t *testing.T) {
+	peerBytes:=make([]byte,32); peerBytes[0]=4
+	peer:=base64.StdEncoding.EncodeToString(peerBytes)
+	now:=time.Now().Unix()
+	fresh:=[]byte(peer+"\t"+strconv.FormatInt(now,10)+"\n")
+	if !hasRecentPeerHandshake(fresh,peer,180*time.Second) { t.Fatal("fresh peer handshake should pass") }
+	if hasRecentPeerHandshake([]byte(peer+"\t0\n"),peer,180*time.Second) { t.Fatal("zero handshake timestamp must fail") }
 }

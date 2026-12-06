@@ -125,7 +125,7 @@ fn successful_output(program: &Path, args: &[&str], action: &str) -> Result<Outp
 
 #[cfg(target_os = "windows")]
 fn powershell_literal(value: &str) -> String {
-    format!("'{}'", value.replace('\\'', "''"))
+    format!("'{}'", value.replace('\'', "''"))
 }
 
 #[cfg(target_os = "windows")]
@@ -398,7 +398,7 @@ fn get_tunnel_status(app: tauri::AppHandle) -> TunnelStatus {
 fn connect_native(path: &Path) -> Result<(), String> {
     let wireguard = wireguard_binary()?;
     let path_text = path.to_str().ok_or("Invalid tunnel path.")?;
-    let quoted_path = format!("\\\"{}\\\"", path_text.replace('"', "\\\\""));
+    let quoted_path = format!("\"{}\"", path_text);
     run_windows_elevated(
         &wireguard,
         &["/installtunnelservice", &quoted_path],

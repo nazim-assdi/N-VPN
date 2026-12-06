@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "N-VPN",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "identifier": "com.ntech.nvpn",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -31,7 +31,6 @@
     "targets": [
       "nsis",
       "msi",
-      "dmg",
       "appimage",
       "deb"
     ],
@@ -43,7 +42,7 @@
       "icons/icon.ico"
     ],
     "category": "Utility",
-    "shortDescription": "N-VPN security control panel",
-    "longDescription": "Cross-platform N-VPN control panel. A live VPN tunnel requires a deployed backend and native tunnel integration."
+    "shortDescription": "N-VPN native WireGuard client",
+    "longDescription": "N-VPN native WireGuard client with operating-system tunnel services and kill-switch support."
   }
 }

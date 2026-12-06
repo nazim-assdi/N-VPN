@@ -40,7 +40,7 @@ Add these repository secrets:
 Add this repository variable:
 - `NVPN_SSH_ALLOWED_CIDRS`: a JSON array of administrator CIDRs, for example `["203.0.113.10/32"]`.
 
-Then open **Actions → Provision N-VPN Hetzner locations → Run workflow**. Choose a location and a server type that Hetzner currently offers in that location. Start with `sin` for the Asia-Pacific seed gateway; use one location per run until its traffic and tunnel are verified. Type `CREATE` in the confirmation field. Choosing `all` is an explicit request to create six billable VPS instances.
+Then open **Actions → Provision N-VPN Hetzner locations → Run workflow**. The default `auto` server type selects CPX22 for Europe/Singapore and CPX21 for the US, based on the provider's current product/pricing matrix. Actual stock can change, and Hetzner remains the final authority. Start with `sin` for the Asia-Pacific seed gateway; use one location per run until its traffic and tunnel are verified. Type `CREATE` in the confirmation field. Choosing `all` is an explicit request to create six billable VPS instances.
 
 The workflow produces an `nvpn-location-registry` artifact with the provider location, public address, server ID and a status of `provisioned-bootstrap-pending`. It does **not** label a gateway as verified merely because Hetzner returned an IP address.
 

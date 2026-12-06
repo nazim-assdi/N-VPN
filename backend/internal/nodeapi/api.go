@@ -29,6 +29,8 @@ type Config struct {
 	InterfaceName string
 	ExitInterface string
 	PublicEndpoint string
+	ExitPeerPublicKey string
+	RosenpassUnit string
 	DNSAddress string
 	ClientCIDR string
 	StatePath string
@@ -95,6 +97,106 @@ func validateConfig(cfg Config) error {
 	if len(cfg.AdminToken) < 32 { return errors.New("NVPN_ADMIN_TOKEN must contain at least 32 characters") }
 	if !ifacePattern.MatchString(cfg.InterfaceName) || !ifacePattern.MatchString(cfg.ExitInterface) { return errors.New("invalid WireGuard interface name") }
 	if _, _, err := net.SplitHostPort(cfg.PublicEndpoint); err != nil { return fmt.Errorf("NVPN_PUBLIC_ENDPOINT must be host:port: %w", err) }
+	if _, err := ValidatePublicKey(cfg.ExitPeerPublicKey); err != nil { return errors.New("NVPN_EXIT_PEER_PUBLIC_KEY must be a valid WireGuard public key") }
+	if !regexp.MustCompile(`^[a-zA-Z0-9_.@-]{1,100}package nodeapi
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+type Config struct {
+	ListenAddr string
+	AdminToken string
+	InterfaceName string
+	ExitInterface string
+	PublicEndpoint string
+	ExitPeerPublicKey string
+	RosenpassUnit string
+	DNSAddress string
+	ClientCIDR string
+	StatePath string
+	PSKDirectory string
+	MaxClients int
+}
+
+type Client struct {
+	PublicKey string \`json:"publicKey"\`
+	Address string \`json:"address"\`
+	Name string \`json:"name"\`
+	CreatedAt time.Time \`json:"createdAt"\`
+	PSKPath string \`json:"-"\`
+}
+
+type state struct {
+	Clients []Client \`json:"clients"\`
+}
+
+type CreateClientRequest struct {
+	PublicKey string \`json:"publicKey"\`
+	Name string \`json:"name,omitempty"\`
+}
+
+type ClientProfile struct {
+	ClientPublicKey string \`json:"clientPublicKey"\`
+	ClientAddress string \`json:"clientAddress"\`
+	DNS string \`json:"dns"\`
+	Endpoint string \`json:"endpoint"\`
+	ServerPublicKey string \`json:"serverPublicKey"\`
+	PresharedKey string \`json:"presharedKey"\`
+	AllowedIPs []string \`json:"allowedIPs"\`
+	MTU int \`json:"mtu"\`
+	Mode string \`json:"mode"\`
+}
+
+type CommandRunner func(context.Context, string, ...string) ([]byte, error)
+
+type API struct {
+	cfg Config
+	run CommandRunner
+	mu sync.Mutex
+	state state
+}
+
+var (
+	ifacePattern = regexp.MustCompile(\`^[a-zA-Z0-9_.-]{1,15}$\`)
+	namePattern = regexp.MustCompile(\`^[a-zA-Z0-9 _.-]{0,48}$\`)
+)
+
+func New(cfg Config, runner CommandRunner) (*API, error) {
+	if runner == nil { runner = runCommand }
+	if err := validateConfig(cfg); err != nil { return nil, err }
+	a := &API{cfg: cfg, run: runner}
+	if err := a.loadState(); err != nil { return nil, fmt.Errorf("load node state: %w", err) }
+	return a, nil
+}
+
+func validateConfig(cfg Config) error {
+	host, _, err := net.SplitHostPort(cfg.ListenAddr)
+	if err != nil { return fmt.Errorf("NVPN_LISTEN_ADDR must be host:port: %w", err) }
+	ip := net.ParseIP(host)
+	if ip == nil || !ip.IsLoopback() { return errors.New("node API must bind to a loopback address; expose it only through a trusted management channel") }
+	if len(cfg.AdminToken) < 32 { return errors.New("NVPN_ADMIN_TOKEN must contain at least 32 characters") }
+	if !ifacePattern.MatchString(cfg.InterfaceName) || !ifacePattern.MatchString(cfg.ExitInterface) { return errors.New("invalid WireGuard interface name") }
+	).MatchString(cfg.RosenpassUnit) { return errors.New("NVPN_ROSENPASS_UNIT contains unsupported characters") }
 	if net.ParseIP(cfg.DNSAddress) == nil { return errors.New("NVPN_DNS_ADDRESS must be an IP address") }
 	_, network, err := net.ParseCIDR(cfg.ClientCIDR)
 	if err != nil || network.IP.To4() == nil { return errors.New("NVPN_CLIENT_CIDR must be a valid IPv4 CIDR") }
@@ -113,6 +215,7 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /healthz", a.health)
 	mux.HandleFunc("GET /readyz", a.ready)
 	mux.Handle("POST /v1/clients", a.authorize(http.HandlerFunc(a.createClient)))
+	mux.Handle("DELETE /v1/clients", a.authorize(http.HandlerFunc(a.deleteClient)))
 	mux.Handle("GET /v1/clients", a.authorize(http.HandlerFunc(a.listClients)))
 	return securityHeaders(mux)
 }
@@ -159,16 +262,52 @@ func (a *API) checkReady(ctx context.Context) error {
 	checks := []struct{ binary string; args []string }{
 		{"wg", []string{"show", a.cfg.InterfaceName}},
 		{"wg", []string{"show", a.cfg.ExitInterface}},
+		{"wg", []string{"show", a.cfg.ExitInterface, "preshared-keys"}},
+		{"wg", []string{"show", a.cfg.ExitInterface, "latest-handshakes"}},
+		{"systemctl", []string{"is-active", "--quiet", a.cfg.RosenpassUnit}},
 		{"ip", []string{"route", "show", "table", "100", "default", "dev", a.cfg.ExitInterface}},
 		{"nft", []string{"list", "table", "inet", "nvpn_entry"}},
 	}
-	for _, item := range checks {
+	for index, item := range checks {
 		checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		_, err := a.run(checkCtx, item.binary, item.args...)
 		cancel()
 		if err != nil { return fmt.Errorf("%s readiness check failed", item.binary) }
+		if index == 2 {
+			if !hasPeerPresharedKey(out, a.cfg.ExitPeerPublicKey) { clear(out); return errors.New("Rosenpass PSK is not installed for the Exit peer") }
+			clear(out)
+		}
+		if index == 3 {
+			if !hasRecentPeerHandshake(out, a.cfg.ExitPeerPublicKey, 180*time.Second) { clear(out); return errors.New("Entry-to-Exit WireGuard handshake is missing or stale") }
+			clear(out)
+		}
 	}
 	return nil
+}
+
+func hasPeerPresharedKey(output []byte, peerPublicKey string) bool {
+	defer clear(output)
+	for _, line := range strings.Split(string(output), "\\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 2 || fields[0] != peerPublicKey { continue }
+		key, err := ValidatePublicKey(fields[1])
+		return err == nil && key != ""
+	}
+	return false
+}
+
+func hasRecentPeerHandshake(output []byte, peerPublicKey string, maxAge time.Duration) bool {
+	defer clear(output)
+	now := time.Now()
+	for _, line := range strings.Split(string(output), "\\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 2 || fields[0] != peerPublicKey { continue }
+		var stamp int64
+		if _, err := fmt.Sscan(fields[1], &stamp); err != nil || stamp <= 0 { return false }
+		age := now.Sub(time.Unix(stamp, 0))
+		return age >= 0 && age <= maxAge
+	}
+	return false
 }
 
 func (a *API) createClient(w http.ResponseWriter, r *http.Request) {
@@ -239,6 +378,42 @@ func (a *API) createClient(w http.ResponseWriter, r *http.Request) {
 		Mode:"wireguard-client-to-entry; rosenpass-pq-on-entry-to-exit",
 	}
 	writeJSON(w, http.StatusCreated, profile)
+}
+
+func (a *API) deleteClient(w http.ResponseWriter, r *http.Request) {
+	publicKey, err := ValidatePublicKey(r.URL.Query().Get("publicKey"))
+	if err != nil { writeError(w, http.StatusBadRequest, "valid publicKey query parameter is required"); return }
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	index := -1
+	for i, client := range a.state.Clients { if client.PublicKey == publicKey { index = i; break } }
+	if index < 0 { writeError(w, http.StatusNotFound, "client not found"); return }
+	client := a.state.Clients[index]
+	if _, err := a.run(r.Context(), "wg", "set", a.cfg.InterfaceName, "peer", publicKey, "remove"); err != nil {
+		writeError(w, http.StatusServiceUnavailable, "WireGuard peer removal failed"); return
+	}
+	a.state.Clients = append(a.state.Clients[:index], a.state.Clients[index+1:]...)
+	if err := a.saveState(); err != nil {
+		writeError(w, http.StatusInternalServerError, "peer removed from tunnel but runtime state update failed"); return
+	}
+	if client.PSKPath != "" { _ = os.Remove(client.PSKPath) }
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *API) RestorePeers(ctx context.Context) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, client := range a.state.Clients {
+		if _, err := ValidatePublicKey(client.PublicKey); err != nil { return errors.New("runtime peer state contains an invalid public key") }
+		rel, err := filepath.Rel(a.cfg.PSKDirectory, client.PSKPath)
+		if err != nil || rel == "." || strings.HasPrefix(rel, "..") { return errors.New("runtime peer state contains an unsafe PSK path") }
+		if client.PSKPath == "" { return errors.New("runtime peer state is missing a PSK path") }
+		if _, err := os.Stat(client.PSKPath); err != nil { return fmt.Errorf("peer PSK is unavailable; re-enrollment required: %w", err) }
+		if _, err := a.run(ctx, "wg", "set", a.cfg.InterfaceName, "peer", client.PublicKey, "preshared-key", client.PSKPath, "allowed-ips", client.Address+"/32"); err != nil {
+			return errors.New("failed to restore a runtime WireGuard peer")
+		}
+	}
+	return nil
 }
 
 func (a *API) listClients(w http.ResponseWriter, _ *http.Request) {

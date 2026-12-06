@@ -330,17 +330,21 @@ public final class MainActivity extends Activity {
     private void wipeLocalProfile() {
         executor.execute(() -> {
             try {
-                if (backend.getState(tunnel) == Tunnel.State.UP) backend.setState(tunnel, Tunnel.State.DOWN, null);
-            } catch (Exception ignored) {}
-            SecureConfigStore.clear(this);
-            clientPrivateKey = null;
-            clientPublicKey = null;
-            wgConfigText = null;
-            runOnUiThread(() -> {
-                publicKeyView.setText("Public key: not generated");
-                showStatus("Local profile wiped. Ask the operator to revoke the old server peer.");
-                refreshButtonState();
-            });
+                if (backend.getState(tunnel) == Tunnel.State.UP) {
+                    backend.setState(tunnel, Tunnel.State.DOWN, null);
+                }
+                SecureConfigStore.clear(this);
+                clientPrivateKey = null;
+                clientPublicKey = null;
+                wgConfigText = null;
+                runOnUiThread(() -> {
+                    publicKeyView.setText("Public key: not generated");
+                    showStatus("Local profile and Keystore key wiped. Ask the operator to revoke the old server peer.");
+                    refreshButtonState();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> showStatus("Wipe incomplete; disconnect or encrypted storage removal failed: " + safeMessage(error)));
+            }
         });
     }
 
@@ -356,11 +360,11 @@ public final class MainActivity extends Activity {
             if (wgConfigText != null && !wgConfigText.isEmpty()) showStatus("Encrypted profile restored. Confirm Android lockdown is still enabled.");
             else if (clientPublicKey != null) showStatus("Encrypted device key restored. Enroll its public key with the operator.");
         } catch (Exception e) {
-            SecureConfigStore.clear(this);
+            try { SecureConfigStore.clear(this); } catch (Exception ignored) {}
             clientPrivateKey = null;
             clientPublicKey = null;
             wgConfigText = null;
-            showStatus("Saved profile could not be decrypted and was cleared.");
+            showStatus("Saved profile could not be decrypted; local encrypted data was removed where possible.");
         }
     }
 

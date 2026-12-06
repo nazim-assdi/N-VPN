@@ -17,10 +17,10 @@ on:
           - hil
           - all
       server_type:
-        description: Hetzner server type available in every selected location
+        description: Use auto for a compatible type per region, or override manually
         type: string
         required: true
-        default: cpx22
+        default: auto
       confirm_provisioning:
         description: Type CREATE to authorize billable server creation
         type: string

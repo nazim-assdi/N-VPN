@@ -63,7 +63,7 @@ Install Unbound and use templates/unbound-nvpn.conf.example. Bind only to 10.64.
 
 ## Rosenpass (Entry <-> Exit)
 
-Generate a separate Rosenpass keypair on each server into /run/nvpn/rosenpass (tmpfs). Exchange public key files out-of-band; never exchange secret keys. Copy systemd/nvpn-rosenpass@.service to /etc/systemd/system/ and create the instance environment file under /run/nvpn/rosenpass/. Set local secret/public key files, remote public key file, remote endpoint, WireGuard device, WireGuard peer key and peer AllowedIPs for the exact topology. Start the unit at both ends.
+Generate a separate Rosenpass keypair on each server into /run/nvpn/rosenpass (tmpfs). Exchange public key files out-of-band; never exchange secret keys. Copy systemd/nvpn-rosenpass@.service to /etc/systemd/system/ and create the instance environment file under /run/nvpn/rosenpass/. Set local secret/public key files, remote public key file, a numeric remote Rosenpass IP:port, WireGuard device, WireGuard peer key and peer AllowedIPs for the exact topology. Do not hard-code the remote WireGuard endpoint on the responding side; WireGuard learns it from the authenticated handshake. Start the unit at both ends.
 
 Rosenpass's peer wireguard mode directly installs the exchanged secret as the WireGuard PSK. Use numeric peer IP addresses for the low-level peer endpoint in the current CLI mode; test the exact invocation against the installed version. The upstream manual documents the command syntax: https://rosenpass.eu/docs/rosenpass-tool/manuals/rosenpass/. The N-VPN unit template is a starting point; check it against the installed Rosenpass version's --help and manual before enabling it.
 

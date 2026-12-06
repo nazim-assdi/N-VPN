@@ -8,9 +8,9 @@ Android WireGuard client -> Entry: wg-client -> Entry: wg-exit -> Exit: wg-exit 
 
 - Client-to-Entry is standard WireGuard with a per-client random 256-bit WireGuard PSK.
 - Entry-to-Exit uses a separate WireGuard peer whose PSK is continuously exchanged by Rosenpass. Both ends run the matching Rosenpass exchange service.
-- Entry applies a source-policy route for 10.64.0.0/16 to table 100 via wg-exit.
+- Entry applies IPv4 (10.64.0.0/16) and IPv6 ULA (fd64:64::/64) source-policy routes to table 100 via wg-exit.
 - Entry nftables drops any client-forwarded packet that does not leave through wg-exit. If the exit tunnel disappears, client traffic is dropped rather than sent directly to the Entry node WAN.
-- Exit NATs only the client subnet to its WAN interface. DNS is intended to bind on Exit at 10.64.0.1.
+- Exit performs IPv4 NAT and IPv6 NAT66 for only the assigned client pools. NAT66 requires a working public IPv6 default route from the Exit provider. DNS is intended to bind on Exit at 10.64.0.1.
 
 The node API refuses client enrollment unless WireGuard interfaces, the policy route, Entry firewall, Rosenpass service and a recent Entry-to-Exit handshake are healthy. It binds to loopback only; manage it over SSH or a private management channel. It is an operator API, not a public client endpoint.
 
@@ -18,10 +18,10 @@ The node API refuses client enrollment unless WireGuard interfaces, the policy r
 
 | Component | Address |
 |---|---|
-| Client pool | 10.64.0.0/16 |
+| Client IPv4 pool | 10.64.0.0/16 |\n| Client IPv6 ULA pool | fd64:64::/64 |
 | Exit resolver | 10.64.0.1/32 on Exit wg-exit |
 | Entry client-facing interface | wg-client, UDP 51820 |
-| Entry-to-Exit transit | Entry 10.65.0.2/30, Exit 10.65.0.1/30 |
+| Entry-to-Exit IPv4 transit | Entry 10.65.0.2/30, Exit 10.65.0.1/30 |\n| Entry-to-Exit IPv6 transit | Entry fd65:65::2/126, Exit fd65:65::1/126 |
 | Exit WireGuard listener | UDP 51821 |
 | Entry policy table | 100, default device wg-exit |
 
@@ -55,7 +55,7 @@ Run as root with the real public/WAN interface. Configure the provider firewall 
 
     sudo env NVPN_EXIT_IF=wg-exit NVPN_WAN_IF=eth0 bash infra/scripts/configure-exit-firewall.sh
 
-This creates only the dedicated N-VPN tables. The provider firewall must also permit UDP 51821 and the chosen SSH/management path. Keep host input policy under your existing firewall manager.
+This creates dedicated N-VPN IPv4/IPv6 forwarding and NAT tables. The script refuses to run unless the Exit WAN has an IPv6 default route. The provider firewall must also permit UDP 51821 and the chosen SSH/management path. Keep host input policy under your existing firewall manager.
 
 ## DNS on Exit
 
@@ -110,6 +110,6 @@ Before production:
 - Test client -> Entry -> Exit -> Internet from two independent networks.
 - Stop wg-exit and confirm all client egress stops (no direct Entry WAN escape).
 - Stop/restart Rosenpass and confirm new connections are blocked until fresh key exchange and handshake.
-- Verify DNS cannot reach public resolvers outside the tunnel, and IPv6 is blocked rather than leaked.
+- Verify IPv4 and IPv6 egress both exit through the Exit gateway; stop wg-exit and confirm both families fail closed. Confirm the Exit provider IPv6 default route and NAT66 counters are working.
 - Run provider firewall/DDoS tests, node hardening audit, penetration test and independent crypto review.
 - Document jurisdiction, retention and operational access. Never promise “100% secure” or “zero logs” without audited evidence.

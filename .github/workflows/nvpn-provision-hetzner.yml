@@ -1,0 +1,98 @@
+name: Provision N-VPN Hetzner locations
+
+on:
+  workflow_dispatch:
+    inputs:
+      location:
+        description: Provider data-center location (all creates six billable VPS instances)
+        type: choice
+        required: true
+        default: sin
+        options:
+          - sin
+          - fsn1
+          - nbg1
+          - hel1
+          - ash
+          - hil
+          - all
+      server_type:
+        description: Hetzner server type available in every selected location
+        type: string
+        required: true
+        default: cpx22
+      confirm_provisioning:
+        description: Type CREATE to authorize billable server creation
+        type: string
+        required: true
+        default: NO
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nvpn-hetzner-provision
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate deployment safeguards
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require explicit billing confirmation
+        env:
+          CONFIRM: ${{ inputs.confirm_provisioning }}
+        run: |
+          if [ "$CONFIRM" != "CREATE" ]; then
+            echo "Provisioning blocked. Type CREATE to authorize billable VPS creation."
+            exit 1
+          fi
+      - name: Validate requested region and server type
+        env:
+          LOCATION: ${{ inputs.location }}
+          SERVER_TYPE: ${{ inputs.server_type }}
+        run: |
+          case "$LOCATION" in sin|fsn1|nbg1|hel1|ash|hil|all) ;; *) exit 1 ;; esac
+          [[ "$SERVER_TYPE" =~ ^[a-z0-9]{2,16}$ ]]
+
+  provision:
+    name: Create real VPN gateway VPS
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test provisioner and shell scripts
+        run: |
+          python -m unittest discover -s infra/hetzner -p 'test_*.py' -v
+          python infra/hetzner/provision.py --location all --dry-run
+          bash -n infra/hetzner/bootstrap.sh
+          bash -n infra/hetzner/enroll-client.sh
+      - name: Provision selected locations
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+          NVPN_SSH_PUBLIC_KEY: ${{ secrets.NVPN_SSH_PUBLIC_KEY }}
+          NVPN_SSH_ALLOWED_CIDRS: ${{ vars.NVPN_SSH_ALLOWED_CIDRS }}
+          LOCATION: ${{ inputs.location }}
+          SERVER_TYPE: ${{ inputs.server_type }}
+        run: |
+          test -n "$HCLOUD_TOKEN" || { echo "Add the HCLOUD_TOKEN repository secret first."; exit 1; }
+          test -n "$NVPN_SSH_PUBLIC_KEY" || { echo "Add the NVPN_SSH_PUBLIC_KEY repository secret first."; exit 1; }
+          test -n "$NVPN_SSH_ALLOWED_CIDRS" || { echo "Add NVPN_SSH_ALLOWED_CIDRS as a JSON repository variable first."; exit 1; }
+          python infra/hetzner/provision.py \
+            --location "$LOCATION" \
+            --server-type "$SERVER_TYPE" \
+            --confirm CREATE \
+            --output artifacts/nvpn-location-registry.json
+      - name: Upload generated live endpoint registry
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvpn-location-registry
+          path: artifacts/nvpn-location-registry.json
+          if-no-files-found: error
+          retention-days: 30

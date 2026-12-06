@@ -260,9 +260,28 @@ fn import_enrollment_profile(app: tauri::AppHandle, profile_json: String) -> Res
     let location = profile.location.as_deref().unwrap_or("Assigned VPN gateway").trim();
     if location.len() > 80 || location.chars().any(|c| c == '\n' || c == '\r') { return Err("The VPN location label is invalid.".into()); }
 
+    let resolved_endpoint = profile.endpoint.to_socket_addrs()
+        .map_err(|_| "The Entry endpoint could not be resolved before activating the kill switch.".to_string())?
+        .next()
+        .ok_or("The Entry endpoint returned no usable IP address.")?
+        .to_string();
+
+    #[cfg(target_os = "linux")]
+    let platform_hooks = r#"FwMark = 51820
+PreUp = nft delete table inet nvpn_killswitch 2>/dev/null || true
+PreUp = nft add table inet nvpn_killswitch
+PreUp = nft add chain inet nvpn_killswitch output '{' type filter hook output priority 0 ';' policy drop ';' '}'
+PreUp = nft add rule inet nvpn_killswitch output oifname "lo" accept
+PreUp = nft add rule inet nvpn_killswitch output meta mark 51820 accept
+PostUp = nft add rule inet nvpn_killswitch output oifname "nvpn0" accept
+PostDown = nft delete table inet nvpn_killswitch
+"#;
+    #[cfg(not(target_os = "linux"))]
+    let platform_hooks = "";
+
     let config = format!(
-        "[Interface]\nPrivateKey = {private_key}\nAddress = {}\nDNS = {}\nMTU = {}\n\n[Peer]\nPublicKey = {}\nPresharedKey = {}\nAllowedIPs = 0.0.0.0/0\nEndpoint = {}\nPersistentKeepalive = 25\n",
-        profile.client_address, profile.dns, profile.mtu, profile.server_public_key, profile.preshared_key, profile.endpoint
+        "[Interface]\nPrivateKey = {private_key}\nAddress = {}\nDNS = {}\nMTU = {}\n{}\n[Peer]\nPublicKey = {}\nPresharedKey = {}\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = {}\nPersistentKeepalive = 25\n",
+        profile.client_address, profile.dns, profile.mtu, platform_hooks, profile.server_public_key, profile.preshared_key, resolved_endpoint
     );
     let path = config_path(&app)?;
     write_private_file(&path, &config)?;

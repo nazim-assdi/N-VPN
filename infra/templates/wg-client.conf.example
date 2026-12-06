@@ -1,6 +1,6 @@
 # Entry: /etc/wireguard/wg-client.conf
 # Private key must be injected at boot, never committed.
 [Interface]
-Address = 10.66.0.1/32
+Address = 10.66.0.1/32, fd64:64::1/64
 ListenPort = 51820
 PrivateKey = REPLACE_WITH_ENTRY_CLIENT_INTERFACE_PRIVATE_KEY

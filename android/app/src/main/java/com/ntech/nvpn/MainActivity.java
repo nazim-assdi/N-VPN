@@ -173,6 +173,9 @@ public final class MainActivity extends Activity {
 
     private void importProfile() {
         try {
+            if (backend.getState(tunnel) == Tunnel.State.UP) {
+                throw new IllegalStateException("Disconnect the current tunnel before replacing its enrollment profile.");
+            }
             if (clientPrivateKey == null || clientPublicKey == null) {
                 throw new IllegalStateException("Generate this device's keypair first.");
             }

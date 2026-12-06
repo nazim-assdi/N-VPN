@@ -118,7 +118,7 @@ export function BridgesSecurityView({
           Obfuscated Bridges & Firewall Bypass
         </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Select a stealth transport layer to bypass national deep-packet inspection, university firewalls, and restrictive ISP throttling.
+          Select a transport preview. A compatible live bridge service must be provisioned before any obfuscation can work.
         </p>
 
         <div className="mt-5 divide-y divide-slate-100 border-t border-slate-100 dark:divide-slate-800 dark:border-slate-800">
@@ -178,7 +178,7 @@ export function BridgesSecurityView({
             Stealth Bridge Relays
           </h2>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Unlisted entry relays hide the fact that you are connecting to a VPN from local ISPs and network monitors.
+            These are sample bridge definitions for the interface only. No relay endpoint or transport service has been provisioned or verified.
           </p>
 
           <div className="mt-4 divide-y divide-slate-100 dark:divide-slate-800">

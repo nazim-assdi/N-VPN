@@ -113,7 +113,7 @@ func TestCheckReadyRequiresRosenpassPSKAndFreshExitHandshake(t *testing.T) {
 			return []byte("default dev wg-exit scope link\n"), nil
 		}
 		if binary == "nft" {
-			return []byte("table inet nvpn_entry {\n chain forward {\n iifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\n iifname \"wg-client\" counter drop\n }\n}\n"), nil
+			return []byte("table inet nvpn_entry {\n chain forward { type filter hook forward priority -10;\n iifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\n iifname \"wg-client\" counter drop\n }\n}\n"), nil
 		}
 		return []byte("configured\n"), nil
 	}
@@ -134,7 +134,7 @@ func TestCheckReadyRequiresRosenpassPSKAndFreshExitHandshake(t *testing.T) {
 			return []byte("default dev wg-exit scope link\n"), nil
 		}
 		if binary == "nft" {
-			return []byte("table inet nvpn_entry {\n chain forward {\n iifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\n iifname \"wg-client\" counter drop\n }\n}\n"), nil
+			return []byte("table inet nvpn_entry {\n chain forward { type filter hook forward priority -10;\n iifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\n iifname \"wg-client\" counter drop\n }\n}\n"), nil
 		}
 		return []byte("configured\n"), nil
 	}
@@ -158,11 +158,11 @@ func TestRouteReadinessRequiresExitDevice(t *testing.T) {
 }
 
 func TestFirewallReadinessRequiresClientAllowAndDropGuard(t *testing.T) {
-	secure := []byte("chain forward {\niifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\niifname \"wg-client\" counter drop\n}")
+	secure := []byte("chain forward { type filter hook forward priority -10;\niifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\niifname \"wg-client\" counter drop\n}")
 	if !hasEntryFirewallGuard(secure, "wg-client", "wg-exit") {
 		t.Fatal("expected Entry firewall allow/drop guard")
 	}
-	open := []byte("chain forward {\niifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\n}")
+	open := []byte("chain forward { type filter hook forward priority -10;\niifname \"wg-client\" oifname \"wg-exit\" ip saddr 10.64.0.0/16 counter accept\n}")
 	if hasEntryFirewallGuard(open, "wg-client", "wg-exit") {
 		t.Fatal("missing client fail-closed drop rule must not pass readiness")
 	}

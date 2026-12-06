@@ -118,45 +118,35 @@ test('deriveTunnelSummary labels multi-hop and bridge as unprovisioned until dep
   assert.ok(doubleObfs.effectiveLatencyMs > single.effectiveLatencyMs);
 });
 
-test('buildWireGuardConfig and buildOpenVpnBridgeConfig emit valid client configs', async () => {
+test('profile builders fail closed while the repository only has sample endpoints', async () => {
   const keys = await generateClientKeyMaterial();
-  assert.ok(keys.privateKey.length >= 32);
-  assert.ok(keys.preSharedKey.length >= 32);
+  assert.equal(Buffer.from(keys.privateKey, 'base64').length, 32);
+  assert.equal(Buffer.from(keys.publicKey, 'base64').length, 32);
+  assert.equal(Buffer.from(keys.preSharedKey, 'base64').length, 32);
   assert.equal(keys.algorithm, 'X25519 (Web Crypto) + 256-bit random WireGuard PSK');
 
   const entry = VPN_SERVERS[0];
   const exit = VPN_SERVERS[1];
 
-  const wgAwg = buildWireGuardConfig({
-    entryServer: entry,
-    exitServer: exit,
-    settings: { ...baseSettings, doubleEncryption: false, obfuscation: 'amneziawg' },
-    keys,
-    activeBridge: BUILTIN_BRIDGES[2],
-  });
+  assert.throws(
+    () => buildWireGuardConfig({
+      entryServer: entry,
+      exitServer: exit,
+      settings: baseSettings,
+      keys,
+    }),
+    /Profile export is disabled until a production VPN backend/,
+  );
 
-  assert.match(wgAwg, /\[Interface\]/);
-  assert.match(wgAwg, /PrivateKey =/);
-  assert.match(wgAwg, /PresharedKey =/);
-  assert.match(wgAwg, /Jc = 6/);
-  assert.doesNotMatch(wgAwg, /Double-Encryption Multi-Hop/);
-  assert.throws(() => buildWireGuardConfig({
-    entryServer: entry,
-    exitServer: exit,
-    settings: { ...baseSettings, doubleEncryption: true },
-    keys,
-  }), /Multi-hop profile export is disabled/);
-
-  const ovpn = buildOpenVpnBridgeConfig({
-    entryServer: entry,
-    exitServer: exit,
-    settings: { ...baseSettings, obfuscation: 'obfs4' },
-    activeBridge: BUILTIN_BRIDGES[0],
-  });
-
-  assert.match(ovpn, /cipher AES-256-GCM/);
-  assert.match(ovpn, /socks-proxy 127\.0\.0\.1 1080/);
-  assert.match(ovpn, /block-outside-dns/);
+  assert.throws(
+    () => buildOpenVpnBridgeConfig({
+      entryServer: entry,
+      exitServer: exit,
+      settings: { ...baseSettings, obfuscation: 'obfs4' },
+      activeBridge: BUILTIN_BRIDGES[0],
+    }),
+    /OpenVPN profile export is disabled until production server endpoints/,
+  );
 });
 
 test('formatDuration and getOsIntegrationGuide return deterministic formats for all OS targets', () => {

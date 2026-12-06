@@ -1,0 +1,38 @@
+name: N-VPN Hetzner provisioning validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/hetzner/**"
+      - ".github/workflows/nvpn-hetzner-validation.yml"
+  pull_request:
+    paths:
+      - "infra/hetzner/**"
+      - ".github/workflows/nvpn-hetzner-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate provider automation without provisioning
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run unit tests and no-cost location plan
+        run: |
+          python -m unittest discover -s infra/hetzner -p 'test_*.py' -v
+          python infra/hetzner/provision.py --location all --dry-run
+          python -m py_compile infra/hetzner/provision.py infra/hetzner/test_provision.py
+      - name: Validate shell scripts
+        run: |
+          bash -n infra/hetzner/bootstrap.sh
+          bash -n infra/hetzner/enroll-client.sh
+          bash -n infra/hetzner/verify-gateway.sh

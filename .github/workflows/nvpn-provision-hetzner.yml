@@ -73,6 +73,7 @@ jobs:
           python infra/hetzner/provision.py --location all --dry-run
           bash -n infra/hetzner/bootstrap.sh
           bash -n infra/hetzner/enroll-client.sh
+          bash -n infra/hetzner/verify-gateway.sh
       - name: Provision selected locations
         env:
           HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}

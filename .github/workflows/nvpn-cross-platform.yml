@@ -103,7 +103,7 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate native Apple project
-        run: xcodegen generate --spec ios/project.yml --project ios/NVPN.xcodeproj
+        run: xcodegen generate --spec ios/project.yml
       - name: Resolve WireGuardKit package
         run: xcodebuild -resolvePackageDependencies -project ios/NVPN.xcodeproj
       - name: Build iOS native Packet Tunnel app (unsigned)

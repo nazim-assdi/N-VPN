@@ -335,7 +335,7 @@ export function TunnelView({
           </div>
 
           <div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">Estimated Latency</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Sample Latency (not live)</p>
             <p className="mt-1 font-mono text-sm font-medium text-slate-900 tabular-nums dark:text-slate-100">
               {summary.effectiveLatencyMs} ms
             </p>
@@ -467,16 +467,16 @@ export function TunnelView({
             />
             <SwitchRow
               id="switch-killswitch"
-              label="Strict Network Kill Switch"
+              label="System Kill Switch (OS integration required)"
               description="Requires native OS firewall or Always-on VPN integration; this browser UI cannot block system traffic."
-              checked={settings.killSwitch}
+              checked={settings.killSwitch && DEPLOYMENT_STATUS.systemKillSwitchEnforced}
               onToggle={() => onUpdateSettings({ killSwitch: !settings.killSwitch })}
             />
             <SwitchRow
               id="switch-dns-shield"
-              label="DNS & IPv6 Leak Shield"
+              label="DNS & IPv6 Protection (unverified)"
               description="Requires verified tunnel DNS routes and OS-level IPv6 enforcement; a UI selection alone does not prevent leaks."
-              checked={settings.dnsLeakShield}
+              checked={settings.dnsLeakShield && DEPLOYMENT_STATUS.dnsLeakProtectionVerified}
               onToggle={() => onUpdateSettings({ dnsLeakShield: !settings.dnsLeakShield })}
             />
           </div>

@@ -1,505 +1,181 @@
-import {
-  Globe,
-  Laptop,
-  Lock,
-  Moon,
-  Network,
-  Shield,
-  Sun,
-} from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { BridgesSecurityView } from './components/BridgesSecurityView';
-import { CountryPickerModal } from './components/CountryPickerModal';
-import { DevicesOsView } from './components/DevicesOsView';
-import { LocationsView } from './components/LocationsView';
-import { TunnelView } from './components/TunnelView';
+import { ArrowRight, Check, Laptop, MapPin, Moon, Settings2, Shield, Sun } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { SettingsView } from './components/SettingsView';
 import { generateClientKeyMaterial, type KeyMaterial } from './core/crypto';
 import { DEPLOYMENT_STATUS } from './core/deploymentStatus';
-import {
-  VPN_SERVERS,
-  getFastestServer,
-  getOptimalDoubleHopPair,
-  type VpnServer,
-} from './core/servers';
-import {
-  BUILTIN_BRIDGES,
-  deriveTunnelSummary,
-  type BridgeRelay,
-  type ConnectionState,
-  type TunnelSettings,
-} from './core/vpnEngine';
 
-type NavTab = 'tunnel' | 'locations' | 'bridges' | 'devices';
+type Screen = 'tunnel' | 'settings';
 
-const NAV_ITEMS: { id: NavTab; label: string; breadcrumb: string; icon: typeof Shield }[] = [
-  { id: 'tunnel', label: 'Tunnel', breadcrumb: 'Tunnel / Control Center', icon: Shield },
-  { id: 'locations', label: 'Locations', breadcrumb: 'Locations / Global Country Directory', icon: Globe },
-  { id: 'bridges', label: 'Bridges & Security', breadcrumb: 'Bridges & Security / Firewall Bypass', icon: Network },
-  { id: 'devices', label: 'Devices & OS', breadcrumb: 'Devices & OS / Integration', icon: Laptop },
-];
+const EMPTY_KEYS: KeyMaterial = {
+  privateKey: '',
+  publicKey: '',
+  preSharedKey: '',
+  keyFingerprint: 'Generating device key…',
+  generatedAtIso: '',
+  algorithm: 'X25519 + WireGuard PSK',
+};
+
+function detectDeviceOs(): string {
+  const ua = navigator.userAgent.toLowerCase();
+  if (/iphone|ipad|ipod/.test(ua)) return 'iOS';
+  if (/android/.test(ua)) return 'Android';
+  if (/macintosh|mac os x/.test(ua)) return 'macOS';
+  if (/windows/.test(ua)) return 'Windows';
+  if (/linux/.test(ua)) return 'Linux';
+  return 'This device';
+}
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>('tunnel');
-  const [darkMode, setDarkMode] = useState(false);
-
-  const [connectionState, setConnectionState] = useState<ConnectionState>('disconnected');
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
-
-  const [entryServer, setEntryServer] = useState<VpnServer>(VPN_SERVERS[0]); // Switzerland
-  const [exitServer, setExitServer] = useState<VpnServer>(VPN_SERVERS[1]); // Iceland
-  const [pickerMode, setPickerMode] = useState<'entry' | 'exit' | null>(null);
-
-  const [settings, setSettings] = useState<TunnelSettings>({
-    doubleEncryption: true,
-    obfuscation: 'obfs4',
-    cipherSuite: 'double-chacha20-aes256gcm',
-    killSwitch: true,
-    dnsLeakShield: true,
-    ipv6Block: true,
-    postQuantumPsk: true,
-    splitTunnelApps: [],
-  });
-
-  const [bridges, setBridges] = useState<BridgeRelay[]>(BUILTIN_BRIDGES);
-  const [activeBridgeId, setActiveBridgeId] = useState<string>(BUILTIN_BRIDGES[0].id);
-  const [keys, setKeys] = useState<KeyMaterial>({
-    privateKey: '',
-    publicKey: '',
-    preSharedKey: '',
-    keyFingerprint: 'Unavailable',
-    generatedAtIso: '',
-    algorithm: 'Waiting for secure key generation',
-  });
+  const [screen, setScreen] = useState<Screen>('tunnel');
+  const [darkMode, setDarkMode] = useState(true);
+  const [deviceKeys, setDeviceKeys] = useState<KeyMaterial>(EMPTY_KEYS);
   const [keyError, setKeyError] = useState<string | null>(null);
-  const [connectionNotice, setConnectionNotice] = useState<string | null>(
-    DEPLOYMENT_STATUS.vpnBackendConfigured ? null : 'VPN connection is disabled: this repository has no deployed tunnel backend or verified server peers.',
-  );
-  const [isRotatingKeys, setIsRotatingKeys] = useState(false);
-
-  const connectTimerRef = useRef<number | null>(null);
+  const [rotatingKeys, setRotatingKeys] = useState(false);
+  const deviceOs = useMemo(detectDeviceOs, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
+  const rotateKeys = async () => {
+    setRotatingKeys(true);
+    try {
+      const freshKeys = await generateClientKeyMaterial();
+      setDeviceKeys(freshKeys);
+      setKeyError(null);
+    } catch (error) {
+      setKeyError(error instanceof Error ? error.message : 'Device key generation failed.');
+    } finally {
+      setRotatingKeys(false);
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
     generateClientKeyMaterial()
-      .then((fresh) => {
+      .then((freshKeys) => {
         if (!cancelled) {
-          setKeys(fresh);
+          setDeviceKeys(freshKeys);
           setKeyError(null);
         }
       })
       .catch((error: unknown) => {
-        if (!cancelled) {
-          setKeyError(error instanceof Error ? error.message : 'Secure key generation failed.');
-        }
+        if (!cancelled) setKeyError(error instanceof Error ? error.message : 'Device key generation failed.');
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  useEffect(() => {
-    if (connectionState !== 'connected') {
-      return;
-    }
-    const interval = window.setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [connectionState]);
-
-  useEffect(() => {
-    return () => {
-      if (connectTimerRef.current !== null) {
-        window.clearTimeout(connectTimerRef.current);
-      }
-    };
-  }, []);
-
-  const activeBridge = useMemo(
-    () => bridges.find((b) => b.id === activeBridgeId) ?? bridges[0],
-    [bridges, activeBridgeId],
-  );
-
-  const summary = useMemo(
-    () =>
-      deriveTunnelSummary({
-        entryServer,
-        exitServer,
-        settings,
-        activeBridge,
-      }),
-    [entryServer, exitServer, settings, activeBridge],
-  );
-
-  const initiateConnect = () => {
-    if (!DEPLOYMENT_STATUS.vpnBackendConfigured) {
-      setConnectionNotice('Connection blocked: no real VPN backend is configured. The interface is a preview and cannot protect device traffic.');
-      return;
-    }
-    setConnectionNotice('No native tunnel adapter is connected to this web client yet.');
-  };
-
-  const handleToggleConnect = () => {
-    if (connectionState === 'connected') {
-      if (connectTimerRef.current !== null) {
-        window.clearTimeout(connectTimerRef.current);
-      }
-      setConnectionState('disconnected');
-      setElapsedSeconds(0);
-    } else if (connectionState === 'disconnected') {
-      initiateConnect();
-    }
-  };
-
-  const handleQuickFastest = () => {
-    const requireObfs = settings.obfuscation !== 'none';
-    if (settings.doubleEncryption) {
-      const pair = getOptimalDoubleHopPair(VPN_SERVERS, undefined, requireObfs);
-      setEntryServer(pair.entry);
-      setExitServer(pair.exit);
-    } else {
-      const fastest = getFastestServer(VPN_SERVERS, requireObfs);
-      setExitServer(fastest);
-    }
-    initiateConnect();
-  };
-
-  const handleUpdateSettings = (patch: Partial<TunnelSettings>) => {
-    setSettings((prev) => {
-      const next = { ...prev, ...patch };
-      if (patch.doubleEncryption && entryServer.countryCode === exitServer.countryCode) {
-        const pair = getOptimalDoubleHopPair(VPN_SERVERS, exitServer.id, next.obfuscation !== 'none');
-        setEntryServer(pair.entry);
-      }
-      return next;
-    });
-  };
-
-  const handleRotateKeys = async () => {
-    setIsRotatingKeys(true);
-    try {
-      const fresh = await generateClientKeyMaterial();
-      setKeys(fresh);
-      setKeyError(null);
-    } catch (error) {
-      setKeyError(error instanceof Error ? error.message : 'Secure key generation failed.');
-    } finally {
-      setIsRotatingKeys(false);
-    }
-  };
-
-  const handleWipeSession = async () => {
-    if (connectTimerRef.current !== null) {
-      window.clearTimeout(connectTimerRef.current);
-    }
-    setConnectionState('disconnected');
-    setElapsedSeconds(0);
-    await handleRotateKeys();
-  };
-
-  const handleSelectExitServer = (server: VpnServer) => {
-    setExitServer(server);
-    if (settings.doubleEncryption && server.countryCode === entryServer.countryCode) {
-      const pair = getOptimalDoubleHopPair(VPN_SERVERS, server.id, settings.obfuscation !== 'none');
-      setEntryServer(pair.entry);
-    }
-    if (connectionState === 'connected') {
-      initiateConnect();
-    }
-  };
-
-  const handleSelectEntryServer = (server: VpnServer) => {
-    setEntryServer(server);
-    if (settings.doubleEncryption && server.countryCode === exitServer.countryCode) {
-      const pair = getOptimalDoubleHopPair(VPN_SERVERS, undefined, settings.obfuscation !== 'none');
-      setExitServer(pair.exit.id === server.id ? pair.entry : pair.exit);
-    }
-  };
-
-  const handleSwapEntryExit = () => {
-    const prevEntry = entryServer;
-    const prevExit = exitServer;
-    setEntryServer(prevExit);
-    setExitServer(prevEntry);
-    if (connectionState === 'connected') {
-      initiateConnect();
-    }
-  };
-
-  const handleSelectPresetCountry = (code: string) => {
-    const found = VPN_SERVERS.find((s) => s.countryCode === code);
-    if (!found) return;
-    handleSelectExitServer(found);
-  };
-
-  const handleSelectBridge = (bridge: BridgeRelay) => {
-    setActiveBridgeId(bridge.id);
-    setSettings((prev) => ({
-      ...prev,
-      obfuscation: bridge.protocol,
-    }));
-  };
-
-  const handleAddCustomBridge = (bridge: BridgeRelay) => {
-    setBridges((prev) => [bridge, ...prev]);
-    setActiveBridgeId(bridge.id);
-    setSettings((prev) => ({
-      ...prev,
-      obfuscation: bridge.protocol,
-    }));
-  };
-
-  const handleRemoveCustomBridge = (id: string) => {
-    setBridges((prev) => {
-      const remaining = prev.filter((b) => b.id !== id);
-      if (activeBridgeId === id && remaining.length > 0) {
-        setActiveBridgeId(remaining[0].id);
-      }
-      return remaining;
-    });
-  };
-
-  const currentNav = NAV_ITEMS.find((n) => n.id === activeTab) ?? NAV_ITEMS[0];
+  const backendReady = DEPLOYMENT_STATUS.vpnBackendConfigured;
 
   return (
-    <div className="flex min-h-screen bg-[#F7F8FA] text-[#0B1220] dark:bg-[#0B0F17] dark:text-[#F1F5F9]">
-      {/* Desktop Sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col justify-between border-r border-slate-200 bg-white p-5 lg:flex dark:border-slate-800 dark:bg-slate-900">
-        <div>
-          <div className="px-2 py-1">
-            <a
-              href="#tunnel"
-              onClick={(e) => {
-                e.preventDefault();
-                setActiveTab('tunnel');
-              }}
-              className="inline-flex items-center gap-2 font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap dark:text-slate-50"
-            >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-                className="shrink-0 text-emerald-600 dark:text-emerald-400"
-              >
-                <path
-                  d="M12 2.5L4 5.8V11.6C4 16.5 7.4 20.9 12 22C16.6 20.9 20 16.5 20 11.6V5.8L12 2.5Z"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M9 11.8L11.2 14L15.3 9.8"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span>N-VPN</span>
-            </a>
-          </div>
-
-          <nav aria-label="Main navigation" className="mt-6 space-y-1">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`flex min-h-[42px] w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap ${
-                    isActive
-                      ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
-                  }`}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        <div className="border-t border-slate-100 pt-4 dark:border-slate-800">
-          <p className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            {connectionState === 'connected' ? 'Tunnel Active (unverified)' : 'Tunnel Standby'}
-          </p>
-          <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-            {settings.doubleEncryption ? 'Double-Hop' : 'Single-Hop'} · {VPN_SERVERS.length} Countries
-          </p>
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs sm:px-6 dark:border-slate-800 dark:bg-slate-900/95">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="font-display text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 lg:hidden dark:text-slate-50">
-              N-VPN
+    <div className="min-h-screen bg-[#F5F7FA] text-slate-900 transition-colors dark:bg-[#090E17] dark:text-slate-100">
+      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl dark:border-slate-800 dark:bg-[#0B1220]/90">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-5 sm:px-8">
+          <button type="button" onClick={() => setScreen('tunnel')} className="flex items-center gap-2.5 rounded-lg text-left">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
+              <Shield className="h-5 w-5" />
             </span>
-            <span className="hidden truncate text-sm font-medium text-slate-600 lg:inline dark:text-slate-300">
-              {currentNav.breadcrumb}
-            </span>
-          </div>
+            <span className="text-lg font-bold tracking-tight">N-VPN</span>
+          </button>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <nav className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900">
             <button
               type="button"
-              onClick={() => setDarkMode((prev) => !prev)}
-              aria-label={darkMode ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              aria-current={screen === 'tunnel' ? 'page' : undefined}
+              onClick={() => setScreen('tunnel')}
+              className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${screen === 'tunnel' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`}
             >
-              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              Tunnel
             </button>
+            <button
+              type="button"
+              aria-current={screen === 'settings' ? 'page' : undefined}
+              onClick={() => setScreen('settings')}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${screen === 'settings' ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}`}
+            >
+              <Settings2 className="h-4 w-4" />
+              Settings
+            </button>
+          </nav>
+        </div>
+      </header>
 
-            {activeTab !== 'tunnel' ? (
-              <button
-                type="button"
-                onClick={handleToggleConnect}
-                disabled={!DEPLOYMENT_STATUS.vpnBackendConfigured || connectionState === 'connecting'}
-                className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  connectionState === 'connected'
-                    ? 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-950'
-                    : 'bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-slate-950'
-                }`}
-              >
-                <Lock className="h-3.5 w-3.5" />
-                {connectionState === 'connected'
-                  ? 'Disconnect'
-                  : connectionState === 'connecting'
-                    ? 'Connecting...'
-                    : 'Quick Connect'}
-              </button>
-            ) : (
-              <span className="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0 dark:text-slate-400">
-                {connectionState === 'connected' ? 'Active (unverified)' : 'Standby'}
-              </span>
-            )}
-          </div>
-        </header>
-
-        {/* Mobile inline view navigation (non-sticky so mobile sticky height stays under 15%) */}
-        <nav
-          aria-label="Mobile view switcher"
-          className="grid grid-cols-4 gap-1 border-b border-slate-200 bg-white px-3 py-2 lg:hidden dark:border-slate-800 dark:bg-slate-900"
-        >
-          {NAV_ITEMS.map((item) => {
-            const isActive = activeTab === item.id;
-            const mobileLabel =
-              item.id === 'bridges' ? 'Bridges' : item.id === 'devices' ? 'Devices' : item.label;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                aria-current={isActive ? 'page' : undefined}
-                onClick={() => setActiveTab(item.id)}
-                className={`min-h-[36px] rounded-md px-2 py-1.5 text-center text-xs font-medium transition-colors whitespace-nowrap ${
-                  isActive
-                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950'
-                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
-                }`}
-              >
-                {mobileLabel}
-              </button>
-            );
-          })}
-        </nav>
-
-        <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
-          {(connectionNotice || keyError) && (
-            <div role="status" className="mb-5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/20 dark:text-amber-100">
-              {connectionNotice && <p>{connectionNotice}</p>}
-              {keyError && <p className={connectionNotice ? 'mt-1' : ''}>Secure key generation: {keyError}</p>}
+      <main className="mx-auto w-full max-w-5xl px-5 py-10 sm:px-8">
+        {screen === 'tunnel' ? (
+          <section className="mx-auto max-w-2xl">
+            <div className="mb-8 text-center">
+              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                <span className="h-2 w-2 rounded-full bg-slate-400" />
+                Not connected
+              </div>
+              <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Your VPN connection</h1>
+              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Choose a location and connect your device.</p>
             </div>
-          )}
-          {activeTab === 'tunnel' && (
-            <TunnelView
-              connectionState={connectionState}
-              elapsedSeconds={elapsedSeconds}
-              entryServer={entryServer}
-              exitServer={exitServer}
-              settings={settings}
-              summary={summary}
-              keys={keys}
-              activeBridge={activeBridge}
-              isRotatingKeys={isRotatingKeys}
-              onToggleConnect={handleToggleConnect}
-              onQuickFastest={handleQuickFastest}
-              onUpdateSettings={handleUpdateSettings}
-              onRotateKeys={handleRotateKeys}
-              onWipeSession={handleWipeSession}
-              onSwapEntryExit={handleSwapEntryExit}
-              onOpenCountryPicker={(mode) => setPickerMode(mode)}
-              onSelectPresetCountry={handleSelectPresetCountry}
-              onNavigate={(tab) => setActiveTab(tab)}
-            />
-          )}
 
-          {activeTab === 'locations' && (
-            <LocationsView
-              entryServer={entryServer}
-              exitServer={exitServer}
-              doubleEncryption={settings.doubleEncryption}
-              onSelectExitServer={handleSelectExitServer}
-              onSelectEntryServer={handleSelectEntryServer}
-              onToggleDoubleEncryption={(enabled) =>
-                handleUpdateSettings({ doubleEncryption: enabled })
-              }
-            />
-          )}
+            <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-7">
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-5">
+                <div className="min-w-0 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/70 sm:p-5">
+                  <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-white text-slate-700 shadow-xs dark:bg-slate-700 dark:text-slate-100">
+                    <Laptop className="h-5 w-5" />
+                  </div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">This device</p>
+                  <p className="mt-1 truncate text-base font-bold sm:text-lg">{deviceOs}</p>
+                </div>
 
-          {activeTab === 'bridges' && (
-            <BridgesSecurityView
-              settings={settings}
-              bridges={bridges}
-              activeBridgeId={activeBridgeId}
-              onUpdateSettings={handleUpdateSettings}
-              onSelectBridge={handleSelectBridge}
-              onAddCustomBridge={handleAddCustomBridge}
-              onRemoveCustomBridge={handleRemoveCustomBridge}
-              onWipeSession={handleWipeSession}
-            />
-          )}
+                <div className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 dark:border-slate-700 dark:bg-slate-900">
+                  <ArrowRight className="h-4 w-4" />
+                </div>
 
-          {activeTab === 'devices' && (
-            <DevicesOsView
-              entryServer={entryServer}
-              exitServer={exitServer}
-              settings={settings}
-              keys={keys}
-              activeBridge={activeBridge}
-              isRotatingKeys={isRotatingKeys}
-              onRotateKeys={handleRotateKeys}
-            />
-          )}
-        </main>
-      </div>
+                <button
+                  type="button"
+                  onClick={() => setScreen('settings')}
+                  className="min-w-0 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-left transition-colors hover:border-emerald-500 dark:border-slate-700 dark:bg-slate-800/70 sm:p-5"
+                >
+                  <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-xs dark:bg-slate-700 dark:text-emerald-300">
+                    <MapPin className="h-5 w-5" />
+                  </div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">VPN location</p>
+                  <p className="mt-1 truncate text-base font-bold sm:text-lg">Choose in Settings</p>
+                </button>
+              </div>
 
-      <CountryPickerModal
-        open={pickerMode !== null}
-        mode={pickerMode ?? 'exit'}
-        doubleEncryption={settings.doubleEncryption}
-        entryServer={entryServer}
-        exitServer={exitServer}
-        onClose={() => setPickerMode(null)}
-        onSelect={(server) => {
-          if (pickerMode === 'entry') {
-            handleSelectEntryServer(server);
-          } else {
-            handleSelectExitServer(server);
-          }
-        }}
-      />
+              <button
+                type="button"
+                disabled={!backendReady}
+                aria-disabled={!backendReady}
+                title={!backendReady ? 'Connect is locked until a real VPN service and gateway are configured.' : 'Connect to N-VPN'}
+                className="mt-7 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-6 py-4 text-base font-bold text-white shadow-sm transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600 disabled:shadow-none dark:disabled:bg-slate-700 dark:disabled:text-slate-400"
+              >
+                <Shield className="h-5 w-5" />
+                Connect
+              </button>
+
+              {!backendReady && (
+                <p className="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
+                  Connect will be enabled when a real VPN gateway and tunnel service are configured.
+                </p>
+              )}
+            </div>
+          </section>
+        ) : (
+          <SettingsView
+            darkMode={darkMode}
+            onToggleDarkMode={() => setDarkMode((value) => !value)}
+            deviceOs={deviceOs}
+            keys={deviceKeys}
+            keyError={keyError}
+            rotatingKeys={rotatingKeys}
+            onRotateKeys={rotateKeys}
+          />
+        )}
+      </main>
+
+      <footer className="mx-auto flex max-w-5xl items-center justify-between px-5 pb-7 text-xs text-slate-400 sm:px-8">
+        <span>N-VPN</span>
+        <span>Developer: N Tech</span>
+      </footer>
     </div>
   );
 }

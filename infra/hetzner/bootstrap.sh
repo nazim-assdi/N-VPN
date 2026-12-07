@@ -72,12 +72,24 @@ fi
 # The nftables tables are private to N-VPN. Do not flush other firewall managers.
 cat >/etc/nvpn/nvpn.nft <<EOF
 table inet nvpn {
+  chain input {
+    type filter hook input priority -10; policy accept;
+    # The only service exposed to enrolled VPN clients on the gateway itself is private DNS.
+    iifname "wg-client" ip daddr 10.64.0.1 udp dport 53 counter accept
+    iifname "wg-client" ip daddr 10.64.0.1 tcp dport 53 counter accept
+    iifname "wg-client" counter drop
+  }
   chain forward {
     type filter hook forward priority -10; policy accept;
+    # VPN clients may initiate internet-bound traffic only through the public uplink.
     iifname "wg-client" oifname "$WAN_IF" ip saddr 10.64.0.0/16 counter accept
-    iifname "$WAN_IF" oifname "wg-client" ip daddr 10.64.0.0/16 ct state established,related counter accept
     iifname "wg-client" oifname "$WAN_IF" ip6 saddr fd64:64::/64 counter accept
+    # Return traffic must be part of an established/related client connection.
+    iifname "$WAN_IF" oifname "wg-client" ip daddr 10.64.0.0/16 ct state established,related counter accept
     iifname "$WAN_IF" oifname "wg-client" ip6 daddr fd64:64::/64 ct state established,related counter accept
+    iifname "$WAN_IF" oifname "wg-client" ip daddr 10.64.0.0/16 counter drop
+    iifname "$WAN_IF" oifname "wg-client" ip6 daddr fd64:64::/64 counter drop
+    # No client-forwarded packet may escape through an unexpected interface.
     iifname "wg-client" counter drop
   }
 }

@@ -1,4 +1,4 @@
-import { ALL_COUNTRIES, type RawCountryEntry, type ServerRegion } from './countriesData';
+import type { ServerRegion } from './countriesData';
 
 export type { ServerRegion } from './countriesData';
 
@@ -34,14 +34,8 @@ export interface ServerFilterOptions {
   sortBy?: ServerSortOrder;
 }
 
-// Never manufacture an endpoint, ping, load, capacity, or capability from a country record.
-function hydrateCountryServer(_entry: RawCountryEntry, _index: number): VpnServer {
-  throw new Error('Country records cannot be converted into VPN gateways. Register a verified node first.');
-}
-
-export const VPN_SERVERS: VpnServer[] = ALL_COUNTRIES.length
-  ? ALL_COUNTRIES.map(hydrateCountryServer)
-  : [];
+// Empty until a gateway has been provisioned, verified and added by the operator.
+export const VPN_SERVERS: VpnServer[] = [];
 
 export function countryCodeToFlag(code: string): string {
   const upper = code.toUpperCase();

@@ -218,7 +218,7 @@ export function CountryPickerModal({
 
                   <div className="flex items-center gap-3 shrink-0">
                     <span className="font-mono text-xs text-slate-600 tabular-nums dark:text-slate-400">
-                      {server.latencyMs} ms
+                      {server.latencyMs > 0 ? `${server.latencyMs} ms` : 'N/A'}
                     </span>
                     {isSelected ? (
                       <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />

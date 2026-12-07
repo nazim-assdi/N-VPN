@@ -50,44 +50,7 @@ export interface TunnelSummary {
   mtu: number;
 }
 
-export const BUILTIN_BRIDGES: BridgeRelay[] = [
-  {
-    id: 'br-obfs4-zrh',
-    label: 'Zurich Stealth Bridge 01',
-    protocol: 'obfs4',
-    region: 'Europe',
-    endpoint: 'bridge-zrh.example.invalid:443',
-    fingerprint: 'UNPROVISIONED',
-    transportParams: 'cert=UNPROVISIONED cert-iat=0',
-  },
-  {
-    id: 'br-webtunnel-sg',
-    label: 'Singapore HTTPS WebTunnel',
-    protocol: 'webtunnel',
-    region: 'Asia-Pacific',
-    endpoint: 'bridge-sin.example.invalid:443',
-    fingerprint: 'UNPROVISIONED',
-    transportParams: 'url=https://bridge-sin.example.invalid/sync/v2/stream ver=tls1.3',
-  },
-  {
-    id: 'br-awg-nrt',
-    label: 'Tokyo AmneziaWG Scrambler',
-    protocol: 'amneziawg',
-    region: 'Asia-Pacific',
-    endpoint: 'bridge-nrt.example.invalid:443',
-    fingerprint: 'UNPROVISIONED',
-    transportParams: 'Jc=6 Jmin=48 Jmax=960 S1=42 S2=88',
-  },
-  {
-    id: 'br-ss2022-dxb',
-    label: 'Dubai Shadowsocks-2022 Relay',
-    protocol: 'shadowsocks2022',
-    region: 'Middle East & Africa',
-    endpoint: 'bridge-dxb.example.invalid:8443',
-    fingerprint: 'UNPROVISIONED',
-    transportParams: 'method=2022-blake3-chacha20-poly1305',
-  },
-];
+export const BUILTIN_BRIDGES: BridgeRelay[] = [];
 
 export const OBFUSCATION_META: Record<
   ObfuscationProtocol,
@@ -96,32 +59,32 @@ export const OBFUSCATION_META: Record<
   none: {
     name: 'Direct WireGuard',
     shortLabel: 'Standard',
-    summary: 'Direct WireGuard transport preview; this browser panel does not create a live tunnel.',
+    summary: 'Native WireGuard is supported when a real gateway profile has been issued and imported.',
     overheadMs: 0,
   },
   amneziawg: {
     name: 'AmneziaWG (DPI Scramble)',
     shortLabel: 'AmneziaWG',
     summary: 'Requires a compatible AmneziaWG client and server build with matching parameters.',
-    overheadMs: 4,
+    overheadMs: 0,
   },
   obfs4: {
     name: 'obfs4 Pluggable Bridge',
     shortLabel: 'obfs4',
     summary: 'Requires an obfs4 pluggable transport running on both the client and server; not provisioned here.',
-    overheadMs: 11,
+    overheadMs: 0,
   },
   shadowsocks2022: {
     name: 'Shadowsocks-2022 AEAD',
     shortLabel: 'SS-2022',
     summary: 'Requires a provisioned Shadowsocks-2022 proxy and matching authenticated credentials.',
-    overheadMs: 8,
+    overheadMs: 0,
   },
   webtunnel: {
     name: 'WebTunnel (HTTPS Mimicry)',
     shortLabel: 'WebTunnel',
     summary: 'Requires a provisioned WebTunnel service and its authenticated TLS endpoint.',
-    overheadMs: 14,
+    overheadMs: 0,
   },
 };
 
@@ -198,7 +161,11 @@ export function deriveTunnelSummary(params: {
     ? entryServer.latencyMs + Math.round(exitServer.latencyMs * 0.85) + 9
     : exitServer.latencyMs;
 
-  const effectiveLatencyMs = baseLatency + obfsMeta.overheadMs;
+  const hasMeasuredLatency = settings.doubleEncryption
+    ? entryServer.latencyMs > 0 && exitServer.latencyMs > 0
+    : exitServer.latencyMs > 0;
+  // Do not invent ping or transport-overhead measurements for unprovisioned nodes.
+  const effectiveLatencyMs = hasMeasuredLatency ? baseLatency : 0;
 
   const cipherLayers: string[] = [
     settings.cipherSuite === 'pq-kyber-chacha20'
@@ -220,8 +187,8 @@ export function deriveTunnelSummary(params: {
     effectiveLatencyMs,
     cipherLayers,
     routeLabel,
-    exitIp: 'Unavailable (sample server registry)',
-    dnsIp: settings.dnsLeakShield ? 'DNS policy selected (not verified)' : 'System DNS (unverified)',
+    exitIp: 'Unavailable — no verified live gateway telemetry',
+    dnsIp: settings.dnsLeakShield ? 'Private DNS selected (not yet verified)' : 'System DNS (unverified)',
     transportLabel: obfsMeta.name,
     mtu: settings.obfuscation === 'none' ? 1420 : 1280,
   };
@@ -246,7 +213,7 @@ export function buildWireGuardConfig(params: {
   const endpointPort = settings.obfuscation === 'none' ? primaryPeer.wgPort : primaryPeer.obfsPort;
 
   const lines: string[] = [
-    `# PREVIEW ONLY — sample server registry; do not import as a production profile`,
+    `# N-VPN WireGuard profile — use only with a provisioned and verified gateway`,
     `# Route selection preview: ${settings.doubleEncryption ? `${entryServer.city} -> ${exitServer.city} (two-hop)` : `${exitServer.city} (single-hop)`}`,
     `# Obfuscation: ${OBFUSCATION_META[settings.obfuscation].name}`,
     ``,
@@ -312,7 +279,7 @@ export function buildOpenVpnBridgeConfig(params: {
   const [host, port] = bridgeEndpoint.split(':');
 
   const lines: string[] = [
-    `# Veyl VPN Bridge Profile (${OBFUSCATION_META[settings.obfuscation].name})`,
+    `# N-VPN Bridge Profile (${OBFUSCATION_META[settings.obfuscation].name})`,
     `client`,
     `dev tun`,
     `proto tcp-client`,
@@ -338,7 +305,7 @@ export function buildOpenVpnBridgeConfig(params: {
     lines.push(
       `socks-proxy 127.0.0.1 1080`,
       `# Local pluggable transport: ${settings.obfuscation}`,
-      `# BridgeFingerprint: ${activeBridge?.fingerprint ?? 'A8F29C4D1E70B3A91C42D6F0E81294AB77C1D0E4'}`,
+      `# BridgeFingerprint: ${activeBridge?.fingerprint ?? 'UNPROVISIONED'}`,
     );
   }
 
@@ -367,7 +334,7 @@ export function getOsIntegrationGuide(os: TargetOS, configFileName: string): OsI
         id: 'macos',
         name: 'macOS',
         tagline: 'Apple Silicon & Intel · macOS 13+',
-        clientApp: 'Veyl Desktop / WireGuard for macOS',
+        clientApp: 'N-VPN / WireGuard for macOS',
         installCommand: 'brew install wireguard-tools',
         connectCommand: `sudo wg-quick up ./${configFileName}`,
         steps: [
@@ -399,10 +366,10 @@ export function getOsIntegrationGuide(os: TargetOS, configFileName: string): OsI
         tagline: 'Ubuntu, Fedora, Arch, Debian (Kernel 5.6+)',
         clientApp: 'wg-quick / NetworkManager',
         installCommand: 'sudo apt install -y wireguard resolvconf',
-        connectCommand: `sudo install -m 600 ${configFileName} /etc/wireguard/veyl0.conf && sudo wg-quick up veyl0`,
+        connectCommand: `sudo install -m 600 ${configFileName} /etc/wireguard/nvpn0.conf && sudo wg-quick up nvpn0`,
         steps: [
           'Save the configuration with strict 0600 permissions inside /etc/wireguard/.',
-          'Start the kernel-space interface using wg-quick up veyl0.',
+          'Start the kernel-space interface using wg-quick up nvpn0.',
           'Verify zero leaks with "sudo wg show" and "resolvectl status".',
         ],
         supportsQr: false,

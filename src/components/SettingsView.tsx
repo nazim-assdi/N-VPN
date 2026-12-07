@@ -1,4 +1,5 @@
-import { KeyRound, Moon, Power, RefreshCw, ShieldCheck, Sun, Waypoints, Wifi } from 'lucide-react';
+import { Check, Copy, KeyRound, Moon, Power, RefreshCw, ShieldCheck, Sun, Waypoints, Wifi } from 'lucide-react';
+import { useState } from 'react';
 
 type DeviceKeyInfo = { publicKey: string; fingerprint: string };
 
@@ -52,6 +53,17 @@ export function SettingsView({
   onWipeDevice,
 }: SettingsViewProps) {
   const nativeDesktop = typeof window !== 'undefined' && Boolean(window.__TAURI_INTERNALS__);
+  const [publicKeyCopied, setPublicKeyCopied] = useState(false);
+
+  const copyPublicKey = async () => {
+    if (!keyInfo?.publicKey) return;
+    try {
+      await navigator.clipboard.writeText(keyInfo.publicKey);
+      setPublicKeyCopied(true);
+    } catch {
+      setPublicKeyCopied(false);
+    }
+  };
   return (
     <div className="mx-auto max-w-3xl space-y-7">
       <div>
@@ -139,7 +151,7 @@ export function SettingsView({
         <div className="space-y-3">
           <div>
             <label htmlFor="nvpn-profile-json" className="block text-sm font-semibold">Import enrollment profile</label>
-            <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Paste the JSON returned by the private N-VPN node API. The profile is matched against this device's public key.</p>
+            <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Paste the one-time JSON profile issued by the trusted gateway operator. N-VPN validates that it matches this device's public key.</p>
           </div>
           <textarea
             id="nvpn-profile-json"
@@ -175,7 +187,28 @@ export function SettingsView({
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Public key fingerprint</p>
           <p className="mt-1 break-all font-mono text-xs text-slate-700 dark:text-slate-300">{keyInfo?.fingerprint || 'No device key generated'}</p>
           {keyInfo && <p className="mt-3 break-all font-mono text-xs text-slate-700 dark:text-slate-300">{keyInfo.publicKey}</p>}
+          {keyInfo && (
+            <button
+              type="button"
+              onClick={copyPublicKey}
+              className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              {publicKeyCopied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+              {publicKeyCopied ? 'Public key copied' : 'Copy public key'}
+            </button>
+          )}
         </div>
+        {keyInfo && (
+          <div className="mt-4 rounded-xl border border-slate-200 p-4 text-xs leading-5 text-slate-600 dark:border-slate-700 dark:text-slate-300">
+            <p className="font-semibold text-slate-800 dark:text-slate-100">Next: enroll this device on your VPN gateway</p>
+            <ol className="mt-2 list-decimal space-y-1 pl-4">
+              <li>Send only the public key above to your trusted N-VPN server operator.</li>
+              <li>The operator runs <code>sudo nvpn-enroll-client 'PUBLIC_KEY' 'Device name'</code> on the selected gateway.</li>
+              <li>Import the returned one-time enrollment JSON below. Your private key never leaves this device.</li>
+            </ol>
+            <p className="mt-2 text-amber-700 dark:text-amber-300">Never share the one-time profile or its preshared key in a public chat, issue or log.</p>
+          </div>
+        )}
         {keyError && <p role="alert" className="mt-3 text-xs text-rose-600 dark:text-rose-400">{keyError}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
           <button

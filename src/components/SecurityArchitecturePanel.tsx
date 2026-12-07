@@ -73,7 +73,7 @@ export function SecurityArchitecturePanel() {
               This repository now includes a Go node-management API, Linux two-hop/Rosenpass deployment templates, and a native Android WireGuard client. They are source foundations only: no production Entry/Exit servers, provider DDoS protection, verified RAM-only OS image, signed Android release or live peer fleet has been deployed or independently tested. Do not use sample profiles for sensitive traffic.
             </p>
             <p className="mt-2 text-xs font-semibold text-amber-900 dark:text-amber-200">
-              Connection backend: {backendReady ? 'Provisioned' : 'Not configured'} · Server registry: {DEPLOYMENT_STATUS.serverRegistryProvisioned ? 'Verified' : 'Sample data'}
+              Connection backend: {backendReady ? 'Provisioned' : 'Not configured'} · Server registry: {DEPLOYMENT_STATUS.serverRegistryProvisioned ? 'Verified' : 'No verified gateways'}
             </p>
           </div>
         </div>

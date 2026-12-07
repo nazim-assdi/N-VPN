@@ -58,14 +58,14 @@ export function LocationsView({
     <div className="space-y-6">
       {!DEPLOYMENT_STATUS.serverRegistryProvisioned && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/20 dark:text-amber-100">
-          This is a sample country directory, not a live VPN server list. Latency, capacity and relay availability are unverified; selecting a country only changes the preview.
+          No verified N-VPN gateway is registered yet. Provision a gateway and verify its firewall, DNS, IPv4/IPv6 egress and client handshake before it is shown as available.
         </div>
       )}
       <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">
-              Sample Country Directory ({VPN_SERVERS.length} Countries)
+              Verified N-VPN gateways ({VPN_SERVERS.length})
             </h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
               {doubleEncryption
@@ -180,7 +180,7 @@ export function LocationsView({
             </div>
 
             <span className="font-mono text-xs text-slate-500 tabular-nums dark:text-slate-400">
-              Showing {filteredServers.length} of {VPN_SERVERS.length} sample countries
+              Showing {filteredServers.length} of {VPN_SERVERS.length} registered gateways
             </span>
           </div>
         </div>
@@ -258,9 +258,9 @@ export function LocationsView({
 
                   <div className="flex flex-wrap items-center gap-4 shrink-0 pl-8 sm:pl-0">
                     <div className="flex items-center gap-4 font-mono text-xs text-slate-600 tabular-nums dark:text-slate-400">
-                      <span>Sample ping: {server.latencyMs} ms</span>
-                      <span>Live load: unavailable</span>
-                      <span>Capacity: unverified</span>
+                      <span>{server.latencyMs > 0 ? `Measured ping: ${server.latencyMs} ms` : 'Ping: not measured'}</span>
+                      <span>Load: not measured</span>
+                      <span>Capacity: not published</span>
                     </div>
 
                     {doubleEncryption ? (

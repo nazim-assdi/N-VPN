@@ -5,6 +5,7 @@ import {
   filterServers,
   getFastestServer,
   getOptimalDoubleHopPair,
+  type VpnServer,
 } from './servers';
 import {
   BUILTIN_BRIDGES,
@@ -14,6 +15,7 @@ import {
   formatDuration,
   getOsIntegrationGuide,
   validateBridgeLine,
+  type BridgeRelay,
   type TunnelSettings,
 } from './vpnEngine';
 import { generateClientKeyMaterial } from './crypto';
@@ -25,134 +27,110 @@ const baseSettings: TunnelSettings = {
   killSwitch: true,
   dnsLeakShield: true,
   ipv6Block: true,
-  postQuantumPsk: true,
+  postQuantumPsk: false,
   splitTunnelApps: [],
 };
 
-test('VPN_SERVERS includes comprehensive worldwide countries with unique IDs and filterServers works across regions and sorting', () => {
-  assert.ok(VPN_SERVERS.length >= 180, `Expected 180+ countries, got ${VPN_SERVERS.length}`);
-  const uniqueCodes = new Set(VPN_SERVERS.map((s) => s.countryCode));
-  assert.equal(uniqueCodes.size, VPN_SERVERS.length);
-
-  const obfsOnly = filterServers(VPN_SERVERS, {
-    query: '',
-    region: 'All',
-    capability: 'obfuscated',
-  });
-  assert.equal(obfsOnly.length, 0);
-
-  const searchBangladesh = filterServers(VPN_SERVERS, {
-    query: 'bangladesh',
-    region: 'Asia-Pacific',
-    capability: 'all',
-  });
-  assert.equal(searchBangladesh.length, 1);
-  assert.equal(searchBangladesh[0].countryCode, 'BD');
-
-  const sortedAlpha = filterServers(VPN_SERVERS, {
-    query: '',
-    region: 'All',
-    capability: 'all',
-    sortBy: 'name',
-  });
-  assert.ok(sortedAlpha[0].country.localeCompare(sortedAlpha[1].country) <= 0);
+const gateway = (id: string, countryCode: string, latencyMs = 0): VpnServer => ({
+  id,
+  city: id,
+  country: countryCode,
+  countryCode,
+  region: countryCode === 'SG' ? 'Asia-Pacific' : 'Europe',
+  latencyMs,
+  loadPct: 0,
+  bandwidthGbps: 0,
+  supportsObfs: false,
+  supportsDoubleHop: false,
+  supportsP2P: false,
+  ramOnly: false,
+  jurisdictionNote: 'Test fixture only',
+  endpointHost: '127.0.0.1',
+  wgPort: 51820,
+  obfsPort: 443,
+  virtualSubnet: '10.64.0.2/32',
+  exitIpMask: 'Not measured',
+  publicKey: '',
 });
 
-test('getOptimalDoubleHopPair always selects distinct countries for Entry and Exit', () => {
-  const { entry, exit } = getOptimalDoubleHopPair(VPN_SERVERS, 'is-01', true);
-  assert.equal(exit.id, 'is-01');
-  assert.notEqual(entry.countryCode, exit.countryCode);
-  assert.equal(entry.supportsObfs, false);
-  assert.equal(entry.supportsDoubleHop, false);
+test('the public VPN server directory is empty until real gateways are registered', () => {
+  assert.deepEqual(VPN_SERVERS, []);
+  assert.deepEqual(filterServers(VPN_SERVERS, {
+    query: '', region: 'All', capability: 'all', sortBy: 'fastest',
+  }), []);
+  assert.equal(getFastestServer(VPN_SERVERS), null);
+  assert.equal(getOptimalDoubleHopPair(VPN_SERVERS), null);
 });
 
-test('getFastestServer returns lowest latency server respecting obfuscation filter', () => {
-  const fastest = getFastestServer(VPN_SERVERS, true);
-  assert.equal(fastest.supportsObfs, false);
-  assert.ok(fastest.latencyMs <= 20);
+test('server selection uses only real, measured and explicitly capable gateways', () => {
+  const unmeasured = gateway('sin-01', 'SG');
+  const measured = { ...gateway('fsn-01', 'DE', 22), supportsDoubleHop: true };
+  const measured2 = { ...gateway('hel-01', 'FI', 35), supportsDoubleHop: true };
+  assert.equal(getFastestServer([unmeasured, measured])?.id, 'fsn-01');
+  assert.equal(getOptimalDoubleHopPair([measured, measured2])?.entry.id, 'hel-01');
+  assert.equal(getOptimalDoubleHopPair([measured])?.exit.id, undefined);
+  assert.equal(filterServers([unmeasured, measured], {
+    query: '', region: 'All', capability: 'fastest',
+  }).length, 1);
 });
 
-test('validateBridgeLine accepts valid obfs4, webtunnel, and ss:// lines and rejects invalid ones', () => {
-  const goodObfs = validateBridgeLine('obfs4 185.213.154.72:443 A8F29C4D cert=abc');
+test('no unprovisioned built-in bridges are advertised', () => {
+  assert.deepEqual(BUILTIN_BRIDGES, []);
+});
+
+test('bridge parser validates syntax without claiming a relay is live', () => {
+  const goodObfs = validateBridgeLine('obfs4 relay.example.org:443 A8F29C4D cert=abc');
   assert.equal(goodObfs.valid, true);
   assert.equal(goodObfs.protocol, 'obfs4');
-  assert.equal(goodObfs.endpoint, '185.213.154.72:443');
+  assert.equal(goodObfs.endpoint, 'relay.example.org:443');
 
-  const goodSs = validateBridgeLine('ss://Y2hhY2hhMjA=@185.203.118.41:8443#Dubai');
+  const goodSs = validateBridgeLine('ss://Y2hhY2hhMjA=@relay.example.org:8443#Dubai');
   assert.equal(goodSs.valid, true);
   assert.equal(goodSs.protocol, 'shadowsocks2022');
 
-  const emptyErr = validateBridgeLine('   ');
-  assert.equal(emptyErr.valid, false);
-  assert.ok(emptyErr.error);
-
-  const badProto = validateBridgeLine('wireguard-invalid 1.2.3.4');
-  assert.equal(badProto.valid, false);
+  assert.equal(validateBridgeLine('   ').valid, false);
+  assert.equal(validateBridgeLine('wireguard-invalid 1.2.3.4').valid, false);
 });
 
-test('deriveTunnelSummary labels multi-hop and bridge as unprovisioned until deployment', () => {
-  const entry = VPN_SERVERS[0];
-  const exit = VPN_SERVERS[1];
-  const single = deriveTunnelSummary({
-    entryServer: entry,
-    exitServer: exit,
-    settings: baseSettings,
-  });
-  assert.equal(single.cipherLayers.length, 1);
-  assert.equal(single.mtu, 1420);
-
-  const doubleObfs = deriveTunnelSummary({
-    entryServer: entry,
-    exitServer: exit,
-    settings: {
-      ...baseSettings,
-      doubleEncryption: true,
-      obfuscation: 'webtunnel',
-    },
-    activeBridge: BUILTIN_BRIDGES[1],
-  });
-  assert.equal(doubleObfs.cipherLayers.length, 3);
-  assert.match(doubleObfs.cipherLayers[1], /not active/i);
-  assert.match(doubleObfs.cipherLayers[2], /requires a running bridge service/i);
-  assert.equal(doubleObfs.mtu, 1280);
-  assert.ok(doubleObfs.effectiveLatencyMs > single.effectiveLatencyMs);
+test('unprovisioned gateways never receive invented latency or exit-IP telemetry', () => {
+  const entry = gateway('entry-fixture', 'DE');
+  const exit = gateway('exit-fixture', 'SG');
+  const summary = deriveTunnelSummary({ entryServer: entry, exitServer: exit, settings: baseSettings });
+  assert.equal(summary.effectiveLatencyMs, 0);
+  assert.match(summary.exitIp, /Unavailable/i);
+  assert.match(summary.dnsIp, /not yet verified/i);
 });
 
-test('profile builders fail closed while the repository only has sample endpoints', async () => {
+test('profile builders fail closed until an authenticated production registry is deployed', async () => {
   const keys = await generateClientKeyMaterial();
   assert.equal(Buffer.from(keys.privateKey, 'base64').length, 32);
   assert.equal(Buffer.from(keys.publicKey, 'base64').length, 32);
   assert.equal(Buffer.from(keys.preSharedKey, 'base64').length, 32);
-  assert.equal(keys.algorithm, 'X25519 (Web Crypto) + 256-bit random WireGuard PSK');
 
-  const entry = VPN_SERVERS[0];
-  const exit = VPN_SERVERS[1];
-
+  const entry = gateway('entry-fixture', 'DE');
+  const exit = gateway('exit-fixture', 'SG');
   assert.throws(
-    () => buildWireGuardConfig({
-      entryServer: entry,
-      exitServer: exit,
-      settings: baseSettings,
-      keys,
-    }),
+    () => buildWireGuardConfig({ entryServer: entry, exitServer: exit, settings: baseSettings, keys }),
     /Profile export is disabled until a production VPN backend/,
   );
 
+  const bridge: BridgeRelay = {
+    id: 'bridge-fixture', label: 'Fixture bridge', protocol: 'obfs4',
+    region: 'Europe', endpoint: '127.0.0.1:443', fingerprint: 'UNPROVISIONED',
+    transportParams: '',
+  };
   assert.throws(
     () => buildOpenVpnBridgeConfig({
-      entryServer: entry,
-      exitServer: exit,
-      settings: { ...baseSettings, obfuscation: 'obfs4' },
-      activeBridge: BUILTIN_BRIDGES[0],
+      entryServer: entry, exitServer: exit,
+      settings: { ...baseSettings, obfuscation: 'obfs4' }, activeBridge: bridge,
     }),
     /OpenVPN profile export is disabled until production server endpoints/,
   );
 });
 
-test('formatDuration and getOsIntegrationGuide return deterministic formats for all OS targets', () => {
+test('duration and OS integration guides return N-VPN-branded deterministic values', () => {
   assert.equal(formatDuration(3665), '01:01:05');
-  const macGuide = getOsIntegrationGuide('macos', 'veyl.conf');
-  assert.equal(macGuide.supportsQr, false);
-  const iosGuide = getOsIntegrationGuide('ios', 'veyl.conf');
-  assert.equal(iosGuide.supportsQr, true);
+  assert.equal(getOsIntegrationGuide('macos', 'nvpn.conf').supportsQr, false);
+  assert.equal(getOsIntegrationGuide('ios', 'nvpn.conf').supportsQr, true);
+  assert.match(getOsIntegrationGuide('linux', 'nvpn.conf').connectCommand, /nvpn0/);
 });

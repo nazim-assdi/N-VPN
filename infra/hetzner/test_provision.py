@@ -45,6 +45,16 @@ class ProvisioningTests(unittest.TestCase):
         self.assertIn("runcmd:", user_data)
         self.assertNotIn("@@LOCATION_ID@@", user_data)
 
+    def test_gateway_firewall_limits_client_input_and_requires_stateful_return(self):
+        bootstrap = (MODULE_PATH.parent / "bootstrap.sh").read_text(encoding="utf-8")
+        self.assertIn('chain input {', bootstrap)
+        self.assertIn('ip daddr 10.64.0.1 udp dport 53 counter accept', bootstrap)
+        self.assertIn('ip daddr 10.64.0.1 tcp dport 53 counter accept', bootstrap)
+        self.assertIn('iifname "wg-client" counter drop', bootstrap)
+        self.assertIn('ct state established,related counter accept', bootstrap)
+        self.assertIn('ip daddr 10.64.0.0/16 counter drop', bootstrap)
+        self.assertIn('ip6 daddr fd64:64::/64 counter drop', bootstrap)
+
     def test_provisioning_requires_exact_confirmation(self):
         parser = PROVISION.make_parser()
         args = parser.parse_args(["--location", "sin"])

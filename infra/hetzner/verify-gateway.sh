@@ -20,7 +20,8 @@ nft list table inet nvpn | grep -q 'iifname "wg-client" ip daddr 10.64.0.1 udp d
 nft list table inet nvpn | grep -q 'iifname "wg-client" ip daddr 10.64.0.1 tcp dport 53'
 nft list table inet nvpn | grep -q 'iifname "wg-client" counter drop'
 nft list table inet nvpn | grep -q 'ct state established,related'
-nft list table inet nvpn | grep -q 'iifname "$WAN_INTERFACE" oifname "wg-client" ip daddr 10.64.0.0/16 counter drop'
+nft list table inet nvpn | grep -q 'oifname "wg-client" ip daddr 10.64.0.0/16 counter drop'
+nft list table inet nvpn | grep -q 'oifname "wg-client" ip6 daddr fd64:64::/64 counter drop'
 nft list table ip nvpn_nat | grep -q masquerade
 nft list table ip6 nvpn_nat6 | grep -q masquerade
 ip -4 route show default dev "$WAN_INTERFACE" | grep -q '^default'

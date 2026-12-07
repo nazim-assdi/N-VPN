@@ -34,37 +34,18 @@ export interface ServerFilterOptions {
   sortBy?: ServerSortOrder;
 }
 
-function hydrateCountryServer(entry: RawCountryEntry, index: number): VpnServer {
-  const lower = entry.code.toLowerCase();
-  return {
-    id: `${lower}-01`,
-    city: entry.city,
-    country: entry.name,
-    countryCode: entry.code,
-    region: entry.region,
-    // These are directory/demo fields, not measured live server telemetry.
-    latencyMs: entry.latencyMs,
-    loadPct: 0,
-    bandwidthGbps: 0,
-    supportsObfs: false,
-    supportsDoubleHop: false,
-    supportsP2P: false,
-    ramOnly: false,
-    jurisdictionNote: 'Sample directory entry — no live VPN endpoint or verified infrastructure',
-    endpointHost: `${lower}-01.example.invalid`,
-    wgPort: 51820,
-    obfsPort: 443,
-    virtualSubnet: `10.64.${(index % 250) + 1}.${((index * 3) % 240) + 2}/32`,
-    exitIpMask: 'Not provisioned',
-    publicKey: '',
-  };
+// Never manufacture an endpoint, ping, load, capacity, or capability from a country record.
+function hydrateCountryServer(_entry: RawCountryEntry, _index: number): VpnServer {
+  throw new Error('Country records cannot be converted into VPN gateways. Register a verified node first.');
 }
 
-export const VPN_SERVERS: VpnServer[] = ALL_COUNTRIES.map(hydrateCountryServer);
+export const VPN_SERVERS: VpnServer[] = ALL_COUNTRIES.length
+  ? ALL_COUNTRIES.map(hydrateCountryServer)
+  : [];
 
 export function countryCodeToFlag(code: string): string {
   const upper = code.toUpperCase();
-  if (upper.length !== 2) return '';
+  if (!/^[A-Z]{2}$/.test(upper)) return '';
   return String.fromCodePoint(
     0x1f1e6 + upper.charCodeAt(0) - 65,
     0x1f1e6 + upper.charCodeAt(1) - 65,
@@ -74,65 +55,44 @@ export function countryCodeToFlag(code: string): string {
 export function filterServers(servers: VpnServer[], options: ServerFilterOptions): VpnServer[] {
   const q = options.query.trim().toLowerCase();
   const filtered = servers.filter((server) => {
-    if (options.region !== 'All' && server.region !== options.region) {
-      return false;
-    }
-    if (options.capability === 'obfuscated' && !server.supportsObfs) {
-      return false;
-    }
-    if (options.capability === 'double-hop' && !server.supportsDoubleHop) {
-      return false;
-    }
-    if (options.capability === 'p2p' && !server.supportsP2P) {
-      return false;
-    }
+    if (options.region !== 'All' && server.region !== options.region) return false;
+    if (options.capability === 'obfuscated' && !server.supportsObfs) return false;
+    if (options.capability === 'double-hop' && !server.supportsDoubleHop) return false;
+    if (options.capability === 'p2p' && !server.supportsP2P) return false;
     if (q) {
-      const hay = `${server.city} ${server.country} ${server.countryCode} ${server.region} ${server.jurisdictionNote}`.toLowerCase();
-      if (!hay.includes(q)) {
-        return false;
-      }
+      const hay = `${server.city} ${server.country} ${server.countryCode} ${server.region}`.toLowerCase();
+      if (!hay.includes(q)) return false;
     }
     return true;
   });
 
-  const effectiveSort: ServerSortOrder =
-    options.capability === 'fastest' ? 'fastest' : (options.sortBy ?? 'default' as ServerSortOrder);
-
-  if (effectiveSort === 'fastest') {
-    return [...filtered].sort((a, b) => a.latencyMs + a.loadPct * 0.25 - (b.latencyMs + b.loadPct * 0.25));
+  if (options.capability === 'fastest' || options.sortBy === 'fastest') {
+    // Only measured latency values can be used for a speed ranking.
+    return [...filtered].filter(server => server.latencyMs > 0)
+      .sort((a, b) => a.latencyMs - b.latencyMs);
   }
-  if (effectiveSort === 'name') {
-    return [...filtered].sort((a, b) => a.country.localeCompare(b.country));
-  }
-  if (effectiveSort === 'load') {
-    return [...filtered].sort((a, b) => a.loadPct - b.loadPct);
+  if (options.sortBy === 'name') return [...filtered].sort((a, b) => a.country.localeCompare(b.country));
+  if (options.sortBy === 'load') {
+    return [...filtered].filter(server => server.loadPct >= 0 && server.loadPct <= 100)
+      .sort((a, b) => a.loadPct - b.loadPct);
   }
   return filtered;
 }
 
-export function getFastestServer(servers: VpnServer[], requireObfs = false): VpnServer {
-  const pool = requireObfs ? servers.filter((s) => s.supportsObfs) : servers;
-  const source = pool.length > 0 ? pool : servers;
-  return [...source].sort((a, b) => a.latencyMs + a.loadPct * 0.2 - (b.latencyMs + b.loadPct * 0.2))[0];
+export function getFastestServer(servers: VpnServer[], requireObfs = false): VpnServer | null {
+  const pool = servers.filter(server => server.latencyMs > 0 && (!requireObfs || server.supportsObfs));
+  return [...pool].sort((a, b) => a.latencyMs - b.latencyMs)[0] ?? null;
 }
 
 export function getOptimalDoubleHopPair(
   servers: VpnServer[],
   preferredExitId?: string,
   requireObfs = false,
-): { entry: VpnServer; exit: VpnServer } {
-  const eligible = servers.filter((s) => s.supportsDoubleHop && (!requireObfs || s.supportsObfs));
-  const pool = eligible.length >= 2 ? eligible : servers;
+): { entry: VpnServer; exit: VpnServer } | null {
+  const eligible = servers.filter(server => server.supportsDoubleHop && (!requireObfs || server.supportsObfs));
+  if (eligible.length < 2) return null;
 
-  const exit =
-    (preferredExitId ? servers.find((s) => s.id === preferredExitId) : undefined) ??
-    pool.find((s) => s.countryCode === 'IS') ??
-    pool[0];
-
-  const entryCandidates = pool
-    .filter((s) => s.countryCode !== exit.countryCode)
-    .sort((a, b) => a.latencyMs - b.latencyMs);
-
-  const entry = entryCandidates[0] ?? pool.find((s) => s.id !== exit.id) ?? exit;
-  return { entry, exit };
+  const exit = (preferredExitId ? eligible.find(server => server.id === preferredExitId) : undefined) ?? eligible[0];
+  const entry = eligible.find(server => server.id !== exit.id && server.countryCode !== exit.countryCode);
+  return entry ? { entry, exit } : null;
 }

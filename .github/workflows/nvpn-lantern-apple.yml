@@ -70,11 +70,11 @@ jobs:
           go version
           flutter --version
           make install-gomobile
-          make macos
+          make macos CAPITALIZED_APP=N-VPN
           make pubget gen
-          make build-macos-release
-          APP_PATH="build/macos/Build/Products/Release/N-VPN.app"
-          test -d "$APP_PATH"
+          flutter build macos --release --no-codesign
+          APP_PATH="$(find build/macos/Build/Products/Release -maxdepth 1 -type d -name '*.app' -print -quit)"
+          test -n "$APP_PATH"
           ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$RUNNER_TEMP/nvpn-macos-unsigned.zip"
       - name: Build the unsigned iOS simulator client
         working-directory: third_party/lantern

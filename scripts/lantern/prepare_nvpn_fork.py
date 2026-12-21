@@ -312,6 +312,149 @@ def patch_apple_and_linux_deep_links(lantern: Path) -> None:
     desktop.write_text(text, encoding="utf-8")
 
 
+def patch_radiance_daemon(radiance: Path) -> None:
+    # The daemon is part of the VPN runtime. Its service identities and paths
+    # must be isolated from an existing Lantern installation on the same PC.
+    windows = radiance / "cmd" / "lanternd" / "lanternd_windows.go"
+    replace_once(windows, 'serviceName = "LanternSvc"',
+                 'serviceName = "NVpnSvc"', "Windows VPN service identity")
+    replace_once(windows, 'binPath     = "C:\\\\Program Files\\\\Lantern\\\\" + serviceName + ".exe"',
+                 'binPath     = "C:\\\\Program Files\\\\N-VPN\\\\" + serviceName + ".exe"',
+                 "Windows VPN service install path")
+    replace_once(windows, 'Description:  "Lantern Daemon Service"',
+                 'Description:  "N-VPN Background VPN Service"', "Windows service description")
+
+    linux = radiance / "cmd" / "lanternd" / "lanternd_linux.go"
+    replace_once(linux, 'serviceName     = "lanternd"',
+                 'serviceName     = "nvpnd"', "Linux VPN service identity")
+    replace_once(linux, 'Description=Lantern VPN Daemon',
+                 'Description=N-VPN Background VPN Service', "Linux service description")
+    for old, new in [
+        ("RuntimeDirectory=lantern", "RuntimeDirectory=nvpn"),
+        ("StateDirectory=lantern", "StateDirectory=nvpn"),
+        ("CacheDirectory=lantern", "CacheDirectory=nvpn"),
+        ("LogsDirectory=lantern", "LogsDirectory=nvpn"),
+    ]:
+        replace_once(linux, old, new, "Linux service storage directory")
+
+    darwin = radiance / "cmd" / "lanternd" / "lanternd_darwin.go"
+    replace_once(darwin, 'serviceName = "com.lantern.lanternd"',
+                 'serviceName = "com.ntech.nvpn.nvpnd"', "macOS launchd service identity")
+
+    main = radiance / "cmd" / "lanternd" / "lanternd.go"
+    for old, new in [
+        ('return "lanternd — Lantern VPN daemon"', 'return "nvpnd — N-VPN VPN daemon"'),
+        ('"lanternd: dropping daemon output', '"nvpnd: dropping daemon output'),
+        ('const droppedLineNotice = "lanternd: dropped', 'const droppedLineNotice = "nvpnd: dropped'),
+        ('slog.Info("Starting lanternd"', 'slog.Info("Starting nvpnd"'),
+    ]:
+        if old in main.read_text(encoding="utf-8"):
+            text = main.read_text(encoding="utf-8").replace(old, new, 1)
+            main.write_text(text, encoding="utf-8")
+
+def patch_native_installers(lantern: Path) -> None:
+    makefile = lantern / "Makefile"
+    replace_once(makefile, "LANTERND := lanternd", "LANTERND := nvpnd",
+                 "native VPN daemon executable name")
+
+    windows = lantern / "windows" / "packaging" / "exe" / "make_config.yaml"
+    for old, new in [
+        ("executable_name: lantern.exe", "executable_name: nvpn.exe"),
+        ("output_base_file_name: lantern.exe", "output_base_file_name: nvpn.exe"),
+    ]:
+        replace_once(windows, old, new, "Windows installer executable name")
+
+    inno = lantern / "windows" / "packaging" / "exe" / "inno_setup.iss"
+    for old, new in [
+        ('#define SvcName          "LanternSvc"', '#define SvcName          "NVpnSvc"'),
+        ('#define ProgramDataDir   "{commonappdata}\\Lantern"', '#define ProgramDataDir   "{commonappdata}\\N-VPN"'),
+        ('#define ServiceInstallDir "C:\\Program Files\\Lantern"', '#define ServiceInstallDir "C:\\Program Files\\N-VPN"'),
+        ('SetupMutex=Global\\LanternSetup-{{APP_ID}}', 'SetupMutex=Global\\NvpnSetup-{{APP_ID}}'),
+        ("{app}\\arm64\\lanternd.exe", "{app}\\arm64\\nvpnd.exe"),
+        ("{app}\\lanternd.exe", "{app}\\nvpnd.exe"),
+    ]:
+        replace_once(inno, old, new, "Windows installer service identity/path")
+    if "[Registry]" not in inno.read_text(encoding="utf-8"):
+        text = inno.read_text(encoding="utf-8")
+        insert = """[Registry]
+; Register N-VPN private-server invite links (nvpn://private-server?...).
+Root: HKCU; Subkey: "Software\\Classes\\nvpn"; ValueType: string; ValueName: ""; ValueData: "URL:N-VPN Private Server"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\\Classes\\nvpn"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\\Classes\\nvpn\\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\\{{EXECUTABLE_NAME}}""",0"
+Root: HKCU; Subkey: "Software\\Classes\\nvpn\\shell\\open\\command"; ValueType: string; ValueName: ""; ValueData: """{app}\\{{EXECUTABLE_NAME}}"" ""%1"""
+
+"""
+        text = text.replace("[Icons]\n", insert + "[Icons]\n", 1)
+        inno.write_text(text, encoding="utf-8")
+
+    deb = lantern / "linux" / "packaging" / "deb" / "make_config.yaml"
+    text = deb.read_text(encoding="utf-8")
+    for old, new in [
+        ("display_name: Lantern", "display_name: N-VPN"),
+        ("package_name: Lantern", "package_name: N-VPN"),
+        ("name: teamlantern", "name: N Tech"),
+        ("email: admin@getlantern.org", "email: support@nvpn.invalid"),
+        ("  - Lantern", "  - N-VPN"),
+        ("generic_name: Lantern", "generic_name: VPN"),
+        ("lanternd.service", "nvpnd.service"),
+    ]:
+        text = text.replace(old, new)
+    deb.write_text(text, encoding="utf-8")
+
+    nfpm = lantern / "linux" / "packaging" / "nfpm.yaml"
+    text = nfpm.read_text(encoding="utf-8")
+    for old, new in [
+        ("name: lantern", "name: nvpn"),
+        ("maintainer: teamlantern <admin@getlantern.org>", "maintainer: N Tech"),
+        ("description: Lantern", "description: N-VPN"),
+        ("vendor: teamlantern", "vendor: N Tech"),
+        ("homepage: https://getlantern.org", f"homepage: {REPOSITORY_URL}"),
+        ("license: Other", "license: GPL-3.0"),
+        ("/usr/lib/lantern", "/usr/lib/nvpn"),
+        ("dst: /usr/bin/lantern", "dst: /usr/bin/nvpn"),
+        ("src: /usr/lib/nvpn/lantern", "src: /usr/lib/nvpn/nvpn"),
+        ("lanternd.service", "nvpnd.service"),
+        ("linux/packaging/desktop/lantern.desktop", "linux/packaging/desktop/nvpn.desktop"),
+        ("assets/images/lantern_app_icon.png", "assets/images/nvpn_app_icon.png"),
+        ("/apps/lantern.png", "/apps/nvpn.png"),
+    ]:
+        text = text.replace(old, new)
+    nfpm.write_text(text, encoding="utf-8")
+
+    desktop = lantern / "linux" / "packaging" / "desktop" / "lantern.desktop"
+    nvpn_desktop = desktop.with_name("nvpn.desktop")
+    if not nvpn_desktop.exists():
+        desktop.rename(nvpn_desktop)
+    replace_once(nvpn_desktop, "Exec=lantern %U", "Exec=nvpn %U", "Linux launcher command")
+
+def patch_apple_bundle_ids(lantern: Path) -> None:
+    xcode_files = [
+        lantern / "macos" / "Runner.xcodeproj" / "project.pbxproj",
+        lantern / "ios" / "Runner.xcodeproj" / "project.pbxproj",
+    ]
+    for path in xcode_files:
+        text = path.read_text(encoding="utf-8")
+        text = text.replace("org.getlantern.lantern", "com.ntech.nvpn")
+        path.write_text(text, encoding="utf-8")
+
+    entitlement_files = [
+        lantern / "macos" / "PacketTunnel" / "PacketTunnel.entitlements",
+        lantern / "macos" / "PacketTunnel" / "PacketTunnelDebug.entitlements",
+        lantern / "macos" / "PacketTunnel" / "PacketTunnelRelease.entitlements",
+        lantern / "macos" / "Runner" / "Release.entitlements",
+        lantern / "ios" / "Runner" / "Runner.entitlements",
+        lantern / "ios" / "Tunnel" / "Tunnel.entitlements",
+        lantern / "ios" / "LanternWidget" / "LanternWidget.entitlements",
+    ]
+    for path in entitlement_files:
+        text = path.read_text(encoding="utf-8")
+        text = text.replace("group.getlantern.lantern", "group.com.ntech.nvpn")
+        text = text.replace("ACZRKC3LQ9.org.getlantern.lantern", "TEAMID.com.ntech.nvpn")
+        # N-VPN has no Lantern universal-link domain; never claim Lantern's domain.
+        text = text.replace("\t\t<string>webcredentials:lantern.io</string>\n", "")
+        text = text.replace("\t\t<string>applinks:lantern.io</string>\n", "")
+        path.write_text(text, encoding="utf-8")
+
 def prepare(root: Path, check_only: bool = False) -> None:
     lantern = root / "third_party" / "lantern"
     radiance = root / "third_party" / "radiance"
@@ -327,9 +470,12 @@ def prepare(root: Path, check_only: bool = False) -> None:
     patch_go_module(lantern)
     patch_server_manager_go_module(manager)
     patch_radiance_endpoints(radiance)
+    patch_radiance_daemon(radiance)
     patch_app_urls(lantern)
     patch_android_identity(lantern)
     patch_desktop_branding(lantern)
+    patch_native_installers(lantern)
+    patch_apple_bundle_ids(lantern)
     patch_server_manager(lantern, manager)
     patch_private_server_share_link(lantern)
     patch_apple_and_linux_deep_links(lantern)

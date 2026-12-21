@@ -122,7 +122,9 @@ class OverlayTests(unittest.TestCase):
     def test_desktop_packages_use_unique_nvpn_product_identity(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "linux" / "CMakeLists.txt").write_text(
+            linux_dir = root / "linux"
+            linux_dir.mkdir(parents=True)
+            (linux_dir / "CMakeLists.txt").write_text(
                 'set(BINARY_NAME "lantern")\nset(APPLICATION_ID "org.getlantern.lantern")\n',
                 encoding="utf-8",
             )
@@ -267,6 +269,18 @@ class OverlayTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "Makefile").write_text("LANTERND := lanternd\n", encoding="utf-8")
+            linux_dir = root / "linux"
+            linux_dir.mkdir(parents=True)
+            (linux_dir / "CMakeLists.txt").write_text(
+                'set(BINARY_NAME "lantern")\nset(APPLICATION_ID "org.getlantern.lantern")\n',
+                encoding="utf-8",
+            )
+            windows_cmake = root / "windows"
+            windows_cmake.mkdir(parents=True)
+            (windows_cmake / "CMakeLists.txt").write_text(
+                'project(lantern LANGUAGES CXX)\nset(BINARY_NAME "lantern")\n',
+                encoding="utf-8",
+            )
             windows = root / "windows" / "packaging" / "exe"
             windows.mkdir(parents=True)
             (windows / "make_config.yaml").write_text(

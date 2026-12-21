@@ -97,9 +97,9 @@ def patch_radiance_endpoints(radiance: Path) -> None:
 def patch_app_urls(lantern: Path) -> None:
     path = lantern / "lib" / "core" / "common" / "app_urls.dart"
     pairs = [
-        ("https://lantern.io", REPOSITORY_URL),
+        ("https://lantern.io/forums", REPOSITORY_URL + "/issues"),
         ("https://support.lantern.io", REPOSITORY_URL + "/issues"),
-        ("https://lantern.io/forums", REPOSITORY_URL + "/discussions"),
+        ("https://lantern.io", REPOSITORY_URL),
         ("https://github.com/getlantern/lantern", REPOSITORY_URL),
         ("https://t.me/lantern_official_bot", REPOSITORY_URL),
         ("https://unbounded.lantern.io", REPOSITORY_URL),

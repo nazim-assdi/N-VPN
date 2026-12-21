@@ -541,7 +541,7 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
                 encoding="utf-8",
             )
             main_dir = base / "kotlin" / "org" / "getlantern" / "lantern"
-            main_dir.mkdir(parents=True)
+            main_dir.mkdir(parents=True, exist_ok=True)
             (main_dir / "MainActivity.kt").write_text(
                 "            val radianceIntent = Intent(this, LanternVpnService::class.java).apply {\n"
                 "                action = LanternVpnService.ACTION_START_RADIANCE\n"

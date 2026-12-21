@@ -32,8 +32,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Verify exact source revisions
-        run: python scripts/lantern/prepare_nvpn_fork.py --check-only
+      - name: Apply the N-VPN overlay against the real pinned source
+        run: python scripts/lantern/prepare_nvpn_fork.py
       - name: Test product overlay
         run: python -m unittest discover -s scripts/lantern -p 'test_*.py' -v
       - name: Verify upstream GPL notices remain
@@ -41,8 +41,11 @@ jobs:
         run: |
           test -s third_party/lantern/LICENSE
           test -s third_party/radiance/LICENSE
+          test -s third_party/lantern-server-manager/LICENSE
+          test -s third_party/lantern-box/LICENSE
           grep -q "GNU GENERAL PUBLIC LICENSE" third_party/lantern/LICENSE
           grep -q "GNU GENERAL PUBLIC LICENSE" third_party/radiance/LICENSE
+          cmp -s third_party/lantern/LICENSE third_party/lantern-box/LICENSE
       - name: Upload source notices
         uses: actions/upload-artifact@v4
         with:
@@ -50,6 +53,8 @@ jobs:
           path: |
             third_party/lantern/LICENSE
             third_party/radiance/LICENSE
+            third_party/lantern-server-manager/LICENSE
+            third_party/lantern-box/LICENSE
             docs/LANTERN_FORK_INTEGRATION.md
           if-no-files-found: error
           retention-days: 30
@@ -130,7 +135,9 @@ jobs:
         shell: bash
         run: |
           APK=build/app/outputs/flutter-apk/app-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.ntech.nvpn'"
+          BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$BUILD_TOOLS/aapt"
+          "$BUILD_TOOLS/aapt" dump badging "$APK" | grep -q "package: name='com.ntech.nvpn'"
       - name: Upload full N-VPN Android APK
         uses: actions/upload-artifact@v4
         with:

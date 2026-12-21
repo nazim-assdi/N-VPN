@@ -369,6 +369,40 @@ def patch_radiance_daemon(radiance: Path) -> None:
             text = main.read_text(encoding="utf-8").replace(old, new, 1)
             main.write_text(text, encoding="utf-8")
 
+def patch_nvpn_brand_assets(root: Path, lantern: Path) -> None:
+    source = root / "src-tauri" / "icons" / "nvpn.svg"
+    if not source.is_file():
+        raise PrepareError(f"N-VPN source mark is missing: {source}")
+    assets = lantern / "assets" / "images"
+    assets.mkdir(parents=True, exist_ok=True)
+    mark = source.read_text(encoding="utf-8")
+    mark_path = assets / "nvpn_mark.svg"
+    mark_path.write_text(mark, encoding="utf-8")
+    inner = re.sub(r"^\s*<svg[^>]*>", "", mark, count=1, flags=re.DOTALL)
+    inner = re.sub(r"</svg>\s*$", "", inner, count=1, flags=re.DOTALL)
+    wordmark = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="96" viewBox="0 0 360 96">'
+        '<g transform="translate(0 0) scale(0.09375)">' + inner + '</g>'
+        '<text x="112" y="65" fill="#0F766E" font-family="Inter,Arial,sans-serif" '
+        'font-size="58" font-weight="750" letter-spacing="-1.5">N-VPN</text></svg>'
+    )
+    (assets / "nvpn_wordmark.svg").write_text(wordmark, encoding="utf-8")
+
+    image_paths = lantern / "lib" / "core" / "common" / "app_image_paths.dart"
+    text = image_paths.read_text(encoding="utf-8")
+    text = text.replace("assets/images/lantern_logo.svg", "assets/images/nvpn_wordmark.svg")
+    text = text.replace("assets/images/lantern_logo_round.svg", "assets/images/nvpn_mark.svg")
+    text = text.replace("assets/images/lantern_pro.svg", "assets/images/nvpn_wordmark.svg")
+    text = text.replace("assets/images/lantern_app_icon.png", "assets/images/nvpn_mark.svg")
+    text = text.replace("assets/images/app_icon.svg", "assets/images/nvpn_mark.svg")
+    image_paths.write_text(text, encoding="utf-8")
+
+    icon_svg = assets / "app_icon.svg"
+    icon_svg.write_text(mark, encoding="utf-8")
+    logo_widget = lantern / "lib" / "core" / "widgets" / "lantern_logo.dart"
+    text = logo_widget.read_text(encoding="utf-8").replace("105.64 / 20", "360.0 / 96.0")
+    logo_widget.write_text(text, encoding="utf-8")
+
 def patch_native_installers(lantern: Path) -> None:
     makefile = lantern / "Makefile"
     replace_once(makefile, "LANTERND := lanternd", "LANTERND := nvpnd",
@@ -413,7 +447,6 @@ Root: HKCU; Subkey: "Software\Classes\nvpn\shell\open\command"; ValueType: strin
         ("email: admin@getlantern.org", "email: support@nvpn.invalid"),
         ("  - Lantern", "  - N-VPN"),
         ("generic_name: Lantern", "generic_name: VPN"),
-        ("lanternd.service", "nvpnd.service"),
     ]:
         text = text.replace(old, new)
     deb.write_text(text, encoding="utf-8")
@@ -430,19 +463,39 @@ Root: HKCU; Subkey: "Software\Classes\nvpn\shell\open\command"; ValueType: strin
         ("/usr/lib/lantern", "/usr/lib/nvpn"),
         ("dst: /usr/bin/lantern", "dst: /usr/bin/nvpn"),
         ("src: /usr/lib/nvpn/lantern", "src: /usr/lib/nvpn/nvpn"),
-        ("lanternd.service", "nvpnd.service"),
         ("linux/packaging/desktop/lantern.desktop", "linux/packaging/desktop/nvpn.desktop"),
-        ("assets/images/lantern_app_icon.png", "assets/images/nvpn_app_icon.png"),
-        ("/apps/lantern.png", "/apps/nvpn.png"),
+        ("assets/images/lantern_app_icon.png", "assets/images/nvpn_mark.svg"),
+        ("/apps/lantern.png", "/apps/nvpn.svg"),
+        ("/usr/share/icons/hicolor/128x128/apps/nvpn.svg", "/usr/share/icons/hicolor/scalable/apps/nvpn.svg"),
     ]:
         text = text.replace(old, new)
     nfpm.write_text(text, encoding="utf-8")
+
+    postinst = lantern / "linux" / "packaging" / "deb" / "scripts" / "postinst"
+    text = postinst.read_text(encoding="utf-8")
+    text = text.replace("lantern postinst", "nvpn postinst")
+    text = text.replace("/usr/lib/lantern/lanternd install", "/usr/lib/nvpn/nvpnd install")
+    postinst.write_text(text, encoding="utf-8")
+
+    prerm = lantern / "linux" / "packaging" / "deb" / "scripts" / "prerm"
+    text = prerm.read_text(encoding="utf-8")
+    text = text.replace("/usr/lib/lantern/lanternd uninstall", "/usr/lib/nvpn/nvpnd uninstall")
+    prerm.write_text(text, encoding="utf-8")
+
+    postrm = lantern / "linux" / "packaging" / "deb" / "scripts" / "postrm"
+    text = postrm.read_text(encoding="utf-8").replace("lanternd.service", "nvpnd.service")
+    postrm.write_text(text, encoding="utf-8")
 
     desktop = lantern / "linux" / "packaging" / "desktop" / "lantern.desktop"
     nvpn_desktop = desktop.with_name("nvpn.desktop")
     if not nvpn_desktop.exists():
         desktop.rename(nvpn_desktop)
+    replace_once(nvpn_desktop, "Name=Lantern", "Name=N-VPN", "Linux app display name")
     replace_once(nvpn_desktop, "Exec=lantern %U", "Exec=nvpn %U", "Linux launcher command")
+    text = nvpn_desktop.read_text(encoding="utf-8")
+    text = text.replace("Icon=lantern", "Icon=nvpn")
+    text = text.replace("x-scheme-handler/lantern", "x-scheme-handler/nvpn")
+    nvpn_desktop.write_text(text, encoding="utf-8")
 
 def patch_apple_bundle_ids(lantern: Path) -> None:
     xcode_files = [
@@ -505,6 +558,7 @@ def prepare(root: Path, check_only: bool = False) -> None:
     patch_app_urls(lantern)
     patch_android_identity(lantern)
     patch_desktop_branding(lantern)
+    patch_nvpn_brand_assets(root, lantern)
     patch_native_installers(lantern)
     patch_apple_bundle_ids(lantern)
     patch_server_manager(lantern, manager)

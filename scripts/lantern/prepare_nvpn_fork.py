@@ -692,7 +692,7 @@ def patch_native_installers(lantern: Path) -> None:
     inno = lantern / "windows" / "packaging" / "exe" / "inno_setup.iss"
     for old, new in [
         ('#define SvcName          "LanternSvc"', '#define SvcName          "NVpnSvc"'),
-        ('#define ProgramDataDir   "{commonappdata}\\Lantern"', '#define ProgramDataDir   "{commonappdata}\\N-VPN"'),
+        ('#define ProgramDataDir   "{commonappdata}\\Lantern"', '#define ProgramDataDir   "{commonappdata}\\N-VPN Lite"'),
         ('#define ServiceInstallDir "C:\\Program Files\\Lantern"', '#define ServiceInstallDir "C:\\Program Files\\N-VPN Lite"'),
         ('SetupMutex=Global\\LanternSetup-{{APP_ID}}', 'SetupMutex=Global\\NvpnSetup-{{APP_ID}}'),
         ("{app}\\arm64\\lanternd.exe", "{app}\\arm64\\nvpnd.exe"),
@@ -715,8 +715,10 @@ Root: HKCU; Subkey: "Software\Classes\nvpn\shell\open\command"; ValueType: strin
     deb = lantern / "linux" / "packaging" / "deb" / "make_config.yaml"
     text = deb.read_text(encoding="utf-8")
     for old, new in [
-        ("display_name: Lantern", "display_name: N-VPN"),
-        ("package_name: Lantern", "package_name: N-VPN"),
+        ("display_name: Lantern", "display_name: N-VPN Lite"),
+        ("display_name: N-VPN", "display_name: N-VPN Lite"),
+        ("package_name: Lantern", "package_name: nvpn-lite"),
+        ("package_name: N-VPN", "package_name: nvpn-lite"),
         ("name: teamlantern", "name: N Tech"),
         ("email: admin@getlantern.org", "email: support@nvpn.invalid"),
         ("  - Lantern", "  - N-VPN"),
@@ -728,9 +730,11 @@ Root: HKCU; Subkey: "Software\Classes\nvpn\shell\open\command"; ValueType: strin
     nfpm = lantern / "linux" / "packaging" / "nfpm.yaml"
     text = nfpm.read_text(encoding="utf-8")
     for old, new in [
-        ("name: lantern", "name: nvpn"),
+        ("name: lantern", "name: nvpn-lite"),
+        ("name: nvpn", "name: nvpn-lite"),
         ("maintainer: teamlantern <admin@getlantern.org>", "maintainer: N Tech"),
-        ("description: Lantern", "description: N-VPN"),
+        ("description: Lantern", "description: N-VPN Lite"),
+        ("description: N-VPN", "description: N-VPN Lite"),
         ("vendor: teamlantern", "vendor: N Tech"),
         ("homepage: https://getlantern.org", f"homepage: {REPOSITORY_URL}"),
         ("license: Other", "license: GPL-3.0"),
@@ -764,7 +768,10 @@ Root: HKCU; Subkey: "Software\Classes\nvpn\shell\open\command"; ValueType: strin
     nvpn_desktop = desktop.with_name("nvpn.desktop")
     if not nvpn_desktop.exists():
         desktop.rename(nvpn_desktop)
-    replace_once(nvpn_desktop, "Name=Lantern", "Name=N-VPN", "Linux app display name")
+    if "Name=Lantern" in nvpn_desktop.read_text(encoding="utf-8"):
+        replace_once(nvpn_desktop, "Name=Lantern", "Name=N-VPN Lite", "Linux app display name")
+    elif "Name=N-VPN Lite" not in nvpn_desktop.read_text(encoding="utf-8"):
+        raise PrepareError(f"Unexpected Linux desktop display name: {nvpn_desktop}")
     replace_once(nvpn_desktop, "Exec=lantern %U", "Exec=nvpn %U", "Linux launcher command")
     text = nvpn_desktop.read_text(encoding="utf-8")
     text = text.replace("Icon=lantern", "Icon=nvpn")
@@ -784,7 +791,7 @@ def patch_apple_bundle_ids(lantern: Path) -> None:
             text = text.replace('INFOPLIST_KEY_CFBundleDisplayName = "Lantern Network Extension";',
                                 'INFOPLIST_KEY_CFBundleDisplayName = "N-VPN Lite Network Extension";')
             text = text.replace("INFOPLIST_KEY_CFBundleDisplayName = Lantern;",
-                                "INFOPLIST_KEY_CFBundleDisplayName = "N-VPN Lite";")
+                                'INFOPLIST_KEY_CFBundleDisplayName = "N-VPN Lite";')
             text = text.replace("DEVELOPMENT_TEAM[sdk=macosx*] = ACZRKC3LQ9;",
                                 'DEVELOPMENT_TEAM[sdk=macosx*] = "";')
             text = text.replace('CODE_SIGN_IDENTITY = "Developer ID Application: Brave New Software Project, Inc (ACZRKC3LQ9)";',

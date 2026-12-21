@@ -1,4 +1,4 @@
-name: N-VPN Lantern/Radiance Apple clients
+name: N-VPN Lite Apple clients
 
 on:
   workflow_dispatch:
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   apple:
-    name: Full native macOS app and iOS simulator client
+    name: N-VPN Lite macOS app and iOS simulator build
     runs-on: macos-15
     timeout-minutes: 180
     steps:

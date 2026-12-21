@@ -55,8 +55,8 @@ Image.open(windows_png).convert("RGBA").save(
     windows_ico, format="ICO", sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)]
 )
 
-# Build Android launcher, adaptive foreground, splash and notification
-# assets from the original N-VPN artwork, overwriting upstream placeholder art.
+# Generate every Android launcher and system icon from the exact N-VPN
+# artwork. Android notification resources use a white silhouette of that mark.
 android_res = app / "android" / "app" / "src" / "main" / "res"
 full_icon = Image.open(assets / "nvpn_app_icon.png").convert("RGBA")
 adaptive_icon = Image.open(assets / "nvpn_adaptive_foreground.png").convert("RGBA")
@@ -87,7 +87,19 @@ for density, scale in (("mdpi", 1), ("hdpi", 1.5), ("xhdpi", 2), ("xxhdpi", 3), 
         drawable / "splash_logo.png", format="PNG"
     )
 
-# Adaptive launcher background in the N-VPN midnight palette.
+# Preserve Android's adaptive-icon resource contract and replace its layers.
+anydpi = android_res / "mipmap-anydpi-v26"
+anydpi.mkdir(parents=True, exist_ok=True)
+adaptive_xml = """<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>
+</adaptive-icon>
+"""
+(anydpi / "ic_launcher.xml").write_text(adaptive_xml, encoding="utf-8")
+(anydpi / "ic_launcher_round.xml").write_text(adaptive_xml, encoding="utf-8")
+
 values_dir = android_res / "values"
 values_dir.mkdir(parents=True, exist_ok=True)
 (values_dir / "ic_launcher_background.xml").write_text(
@@ -99,34 +111,25 @@ values_dir.mkdir(parents=True, exist_ok=True)
     encoding="utf-8",
 )
 
-shield_vector = """<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp" android:height="108dp"
-    android:viewportWidth="1024" android:viewportHeight="1024">
-    <path android:fillColor="#0F766E" android:strokeColor="#34D399"
-        android:strokeWidth="34" android:strokeLineJoin="round"
-        android:pathData="M512,118 L786,230 L786,480 C786,670 675,818 512,904 C349,818 238,670 238,480 L238,230 Z"/>
-    <path android:fillColor="#0B1220"
-        android:pathData="M512,247 L685,318 L685,479 C685,606 617,709 512,777 C407,709 339,606 339,479 L339,318 Z"/>
-    <path android:fillColor="@android:color/transparent" android:strokeColor="#6EE7B7"
-        android:strokeWidth="48" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M407,505 L479,577 L624,414"/>
-</vector>
-"""
+monochrome = Image.new("RGBA", adaptive_icon.size, (255, 255, 255, 0))
+monochrome.putalpha(adaptive_icon.getchannel("A"))
+monochrome.resize((512, 512), Image.Resampling.LANCZOS).save(
+    anydpi / "ic_launcher_monochrome.png", format="PNG"
+)
+
 drawable_dir = android_res / "drawable"
 drawable_dir.mkdir(parents=True, exist_ok=True)
-(drawable_dir / "neutral_app_icon.xml").write_text(shield_vector, encoding="utf-8")
+# Replace neutral/placeholder fallback with the same N-VPN logo.
+(drawable_dir / "neutral_app_icon.xml").unlink(missing_ok=True)
+full_icon.save(drawable_dir / "neutral_app_icon.png", format="PNG")
 
-notification_vector = """<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M12,1.5 L21,5.1 V11.2 C21,16.5 17.4,20.5 12,23 C6.6,20.5 3,16.5 3,11.2 V5.1 Z"/>
-</vector>
-"""
-for name in ("neutral_notification_icon.xml", "lantern_notification_icon.xml"):
-    (drawable_dir / name).write_text(notification_vector, encoding="utf-8")
+# Android notifications use a white, transparent glyph derived from the N-VPN mark.
+notification = Image.new("RGBA", adaptive_icon.size, (255, 255, 255, 0))
+notification.putalpha(adaptive_icon.getchannel("A"))
+for old in ("neutral_notification_icon.xml", "lantern_notification_icon.xml"):
+    (drawable_dir / old).unlink(missing_ok=True)
+notification.save(drawable_dir / "neutral_notification_icon.png", format="PNG")
+notification.save(drawable_dir / "lantern_notification_icon.png", format="PNG")
 
 neutral_banner = """<?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
@@ -142,4 +145,4 @@ neutral_banner = """<?xml version="1.0" encoding="utf-8"?>
 """
 (drawable_dir / "neutral_tv_banner.xml").write_text(neutral_banner, encoding="utf-8")
 
-print("Generated N-VPN Lite launcher, adaptive, splash and notification icons.")
+print("Generated N-VPN Lite app, adaptive, splash and notification icons.")

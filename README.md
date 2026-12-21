@@ -34,7 +34,7 @@ git submodule update --init --recursive
 
 ## Build packages
 
-Open **Actions → N-VPN Lantern/Radiance native client** and run the workflow. It builds the ARM64 Android release APK, Linux DEB, Windows installer and private-server binaries. The Apple workflow creates an unsigned macOS app and an iOS simulator artifact; signed Apple distribution requires the distributor's own developer credentials.
+Open **Actions → N-VPN Lite native client** and run the workflow. It builds the ARM64 Android release APK, Linux DEB, Windows installer and private-server binaries. The Apple workflow creates an unsigned macOS app and an iOS simulator artifact; signed Apple distribution requires the distributor's own developer credentials.
 
 Download the installable packages from the corresponding successful Actions run. Passing source-overlay tests is not the same as testing a live VPN connection.
 

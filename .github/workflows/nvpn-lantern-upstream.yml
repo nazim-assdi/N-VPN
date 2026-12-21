@@ -1,4 +1,4 @@
-name: N-VPN Lantern/Radiance native client
+name: N-VPN Lite native client
 
 on:
   workflow_dispatch:

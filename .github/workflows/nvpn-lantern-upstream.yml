@@ -44,6 +44,25 @@ jobs:
         run: python scripts/lantern/prepare_nvpn_fork.py
       - name: Test product overlay
         run: python -m unittest discover -s scripts/lantern -p 'test_*.py' -v
+      - name: Render and validate the final N-VPN Inno template
+        shell: bash
+        run: |
+          python -m pip install -r third_party/lantern/scripts/requirements.txt
+          mkdir -p "$RUNNER_TEMP/nvpn-installer-payload"
+          python third_party/lantern/scripts/ci/render_windows_installer.py \
+            --template third_party/lantern/windows/packaging/exe/inno_setup.iss \
+            --config third_party/lantern/windows/packaging/exe/make_config.yaml \
+            --source "$RUNNER_TEMP/nvpn-installer-payload" \
+            --version 11.0.1 \
+            --output-name nvpn-installer \
+            --output "$RUNNER_TEMP/nvpn-installer.iss"
+          grep -Fq 'Subkey: "Software\Classes\nvpn"' "$RUNNER_TEMP/nvpn-installer.iss"
+          grep -Fq 'ValueData: """{app}\nvpn.exe"",0"' "$RUNNER_TEMP/nvpn-installer.iss"
+          grep -Fq 'ValueData: """{app}\nvpn.exe"" ""%1"""' "$RUNNER_TEMP/nvpn-installer.iss"
+          if grep -Eq '\{\{(EXECUTABLE_NAME|APP_ID|SOURCE_DIR)\}\}' "$RUNNER_TEMP/nvpn-installer.iss"; then
+            echo "Unrendered N-VPN installer template marker found" >&2
+            exit 1
+          fi
       - name: Verify upstream GPL notices remain
         shell: bash
         run: |
@@ -321,6 +340,84 @@ jobs:
           channel: stable
           cache: true
           cache-key: flutter-3.50.1-nvpn-lantern-windows
+      - name: Install Inno Setup 6
+        shell: bash
+        run: |
+          bash third_party/lantern/scripts/ci/choco-retry.sh -y innosetup --version=6.7.1 --allow-downgrade
+      - name: Install Inno Setup translations
+        shell: pwsh
+        run: |
+          $langDir = "C:\Program Files (x86)\Inno Setup 6\Languages"
+          if (-not (Test-Path $langDir)) { throw "Inno Setup Languages dir not found: $langDir" }
+          foreach ($isl in 'ChineseSimplified.isl', 'Farsi.isl') {
+            Copy-Item "third_party/lantern/windows/packaging/exe/isl/$isl" "$langDir/$isl" -Force
+          }
+      - name: Read N-VPN app version
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path 'third_party/lantern/pubspec.yaml' -Pattern '^version:\s*(.+)      - name: Prepare N-VPN overlay
+        shell: pwsh
+        run: |
+          python scripts/lantern/prepare_nvpn_fork.py
+          python -m unittest discover -s scripts/lantern -p 'test_*.py' -v
+      - name: Render N-VPN app, tray and platform icons
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock sharp
+          python -m pip install --disable-pip-version-check pillow
+          node scripts/lantern/render_nvpn_icons.mjs "$GITHUB_WORKSPACE"
+          python scripts/lantern/package_nvpn_icons.py "$GITHUB_WORKSPACE"
+      - name: Resolve Flutter dependencies and build full Windows client
+        working-directory: third_party/lantern
+        shell: pwsh
+        env:
+          APP: nvpn
+          INSTALLER_NAME: nvpn-installer
+          CAPITALIZED_APP: N-VPN
+        run: |
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+          make windows-release APP=nvpn INSTALLER_NAME=nvpn-installer CAPITALIZED_APP=N-VPN
+          if ($LASTEXITCODE -ne 0) { throw 'N-VPN native Windows build failed' }
+      - name: Render and compile the N-VPN Windows installer
+        working-directory: third_party/lantern
+        shell: pwsh
+        env:
+          FULL_INSTALLER_NAME: nvpn-installer
+        run: |
+          python -m pip install -r scripts/requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Installer renderer dependencies could not be installed' }
+          $script = Join-Path $env:RUNNER_TEMP 'nvpn-installer.iss'
+          New-Item -ItemType Directory -Force -Path (Split-Path $script) | Out-Null
+          $renderArgs = @(
+            'scripts/ci/render_windows_installer.py',
+            '--template', 'windows/packaging/exe/inno_setup.iss',
+            '--config', 'windows/packaging/exe/make_config.yaml',
+            '--source', 'build/windows/x64/runner/Release',
+            '--version', $env:APP_VERSION,
+            '--output-name', $env:FULL_INSTALLER_NAME,
+            '--output', $script
+          )
+          & python @renderArgs
+          if ($LASTEXITCODE -ne 0) { throw 'N-VPN Inno Setup template rendering failed' }
+          $compiler = 'C:/Program Files (x86)/Inno Setup 6/ISCC.exe'
+          if (-not (Test-Path $compiler)) { throw "Inno Setup compiler not found: $compiler" }
+          & $compiler "/O$env:GITHUB_WORKSPACE" $script
+          if ($LASTEXITCODE -ne 0) { throw 'N-VPN Inno Setup installer compilation failed' }
+          $installer = Join-Path $env:GITHUB_WORKSPACE "$env:FULL_INSTALLER_NAME.exe"
+          if (-not (Test-Path $installer)) { throw "N-VPN installer output was not created: $installer" }
+      - name: Upload full N-VPN Windows application directory
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvpn-lantern-full-windows
+          path: |
+            nvpn-installer.exe
+            third_party/lantern/build/windows/x64/runner/Release/**
+          if-no-files-found: error
+          retention-days: 14
+).Matches[0].Groups[1].Value.Trim()
+          if (-not $version) { throw 'Could not read app version from pubspec.yaml' }
+          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Install native Windows build toolchain
         shell: bash
         run: |

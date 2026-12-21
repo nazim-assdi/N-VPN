@@ -15,6 +15,9 @@ from prepare_nvpn_fork import (
     patch_radiance_endpoints,
     patch_server_manager,
     patch_server_manager_go_module,
+    patch_lite_features,
+    patch_android_lite_build,
+    patch_android_always_on,
 )
 
 class OverlayTests(unittest.TestCase):
@@ -258,7 +261,7 @@ class OverlayTests(unittest.TestCase):
             darwin = (daemon / "lanternd_darwin.go").read_text(encoding="utf-8")
             main = (daemon / "lanternd.go").read_text(encoding="utf-8")
             self.assertIn('serviceName = "NVpnSvc"', win)
-            self.assertIn('C:\\\\Program Files\\\\N-VPN\\\\', win)
+            self.assertIn('C:\\\\Program Files\\\\N-VPN Lite\\\\', win)
             self.assertIn("N-VPN Background VPN Service", win)
             self.assertIn('serviceName     = "nvpnd"', linux)
             self.assertIn("RuntimeDirectory=nvpn", linux)
@@ -349,7 +352,7 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             self.assertTrue((desktop_dir / "nvpn.desktop").is_file())
             self.assertIn("Exec=nvpn %U", (desktop_dir / "nvpn.desktop").read_text(encoding="utf-8"))
             deb_content = (deb_dir / "make_config.yaml").read_text(encoding="utf-8")
-            self.assertIn("package_name: N-VPN", deb_content)
+            self.assertIn("package_name: nvpn-lite", deb_content)
             postinst = (scripts / "postinst").read_text(encoding="utf-8")
             prerm = (scripts / "prerm").read_text(encoding="utf-8")
             postrm = (scripts / "postrm").read_text(encoding="utf-8")
@@ -496,6 +499,202 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
                 "replace github.com/getlantern/lantern-box => ../lantern-box",
                 (root / "go.mod").read_text(encoding="utf-8"),
             )
+
+
+
+    def test_android_lite_build_is_arm64_release_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "android").mkdir()
+            (root / "android" / "abi-targets.properties").write_text(
+                "android.abis=armeabi-v7a,arm64-v8a\n", encoding="utf-8"
+            )
+            (root / "Makefile").write_text(
+                "android-apk-release:\n"
+                "\t$(call android_apk_for_abi,arm64-v8a,android-arm64,$(ANDROID_RELEASE_APK))\n"
+                "\t$(call android_apk_for_abi,armeabi-v7a,android-arm,$(ANDROID_RELEASE_APK_ARMV7))\n",
+                encoding="utf-8",
+            )
+            patch_android_lite_build(root)
+            abi = (root / "android" / "abi-targets.properties").read_text(encoding="utf-8")
+            makefile = (root / "Makefile").read_text(encoding="utf-8")
+            self.assertIn("android.abis=arm64-v8a", abi)
+            self.assertNotIn("armeabi-v7a", abi)
+            self.assertIn("skipping 32-bit ARM APK", makefile)
+            self.assertNotIn("ANDROID_RELEASE_APK_ARMV7", makefile)
+
+    def test_android_system_always_on_restores_saved_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            base = root / "android" / "app" / "src" / "main"
+            service_dir = base / "kotlin" / "org" / "getlantern" / "lantern" / "service"
+            service_dir.mkdir(parents=True)
+            service = service_dir / "LanternVpnService.kt"
+            service.write_text(
+                '        const val ACTION_TILE_START = "org.getlantern.TILE_START"\n'
+                "override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {\n"
+                "        instance = this\n"
+                "        val action = intent?.action ?: return START_NOT_STICKY\n"
+                "        if (!MainActivity.receiverRegistered) {\n"
+                "            VpnStatusManager.registerVPNStatusReceiver()\n"
+                "        }\n",
+                encoding="utf-8",
+            )
+            main_dir = base / "kotlin" / "org" / "getlantern" / "lantern"
+            main_dir.mkdir(parents=True)
+            (main_dir / "MainActivity.kt").write_text(
+                "            val radianceIntent = Intent(this, LanternVpnService::class.java).apply {\n"
+                "                action = LanternVpnService.ACTION_START_RADIANCE\n"
+                "            }\n"
+                "                val intent = Intent(this@MainActivity, LanternVpnService::class.java).apply {\n"
+                "                    if (tag == null) {\n"
+                "                        action = LanternVpnService.ACTION_START_VPN\n"
+                "                    } else {\n"
+                "                        action = LanternVpnService.ACTION_CONNECT_TO_SERVER\n"
+                "                        putExtra(\"tag\", tag)\n"
+                "                    }\n"
+                "                }\n"
+                ".setAction(LanternVpnService.ACTION_STOP_VPN)\n",
+                encoding="utf-8",
+            )
+            (service_dir / "QuickTileService.kt").write_text(
+                "                    action = LanternVpnService.ACTION_TILE_START\n"
+                "                    this.action = action\n"
+                ".setAction(ACTION_STOP_VPN)\n",
+                encoding="utf-8",
+            )
+            notification_dir = base / "kotlin" / "org" / "getlantern" / "lantern" / "notification"
+            notification_dir.mkdir(parents=True)
+            (notification_dir / "NotificationManager.kt").write_text(
+                ".setAction(ACTION_STOP_VPN)\n", encoding="utf-8"
+            )
+            (base / "AndroidManifest.xml").write_text(
+                '            <intent-filter>\n'
+                '                <action android:name="android.net.VpnService" />\n'
+                '            </intent-filter>\n'
+                '        </service>\n',
+                encoding="utf-8",
+            )
+            patch_android_always_on(root)
+            service_text = service.read_text(encoding="utf-8")
+            self.assertIn("EXTRA_APP_REQUEST", service_text)
+            self.assertIn("System Always-on start; restoring saved VPN profile", service_text)
+            self.assertIn("serviceScope.launch { startVPN() }", service_text)
+            self.assertIn("return START_STICKY", service_text)
+            self.assertIn(
+                "android.net.VpnService.SUPPORTS_ALWAYS_ON",
+                (base / "AndroidManifest.xml").read_text(encoding="utf-8"),
+            )
+            self.assertIn("EXTRA_APP_REQUEST", (main_dir / "MainActivity.kt").read_text(encoding="utf-8"))
+            self.assertIn("EXTRA_APP_REQUEST", (service_dir / "QuickTileService.kt").read_text(encoding="utf-8"))
+            self.assertIn("EXTRA_APP_REQUEST", (notification_dir / "NotificationManager.kt").read_text(encoding="utf-8"))
+
+    def test_lite_disables_billing_and_enables_client_feature_gates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            common = root / "lib" / "core" / "common"
+            common.mkdir(parents=True)
+            (common / "app_build_info.dart").write_text(
+                "static const bool enablePayments = !suppressIdentifyingFeatures;\n",
+                encoding="utf-8",
+            )
+            ref_dir = root / "lib" / "core" / "extensions"
+            ref_dir.mkdir(parents=True)
+            (ref_dir / "ref.dart").write_text(
+                "final isUserProProvider = Provider<bool>((ref) {\n"
+                "  return ref.watch(\n"
+                "    homeProvider.select((value) => value.value?.legacyUserData.isPro ?? false),\n"
+                "  );\n"
+                "});\n"
+                "final canSelectServerProvider = Provider<bool>((ref) {\n"
+                "  if (ref.watch(isUserProProvider)) return true;\n"
+                "  final dataCap = ref.watch(dataCapInfoProvider);\n"
+                "  // AsyncValue.value keeps the previous result while refetching or after an\n"
+                "  // error, which may predate a Pro-to-free downgrade.\n"
+                "  if (dataCap.isLoading || dataCap.hasError) return false;\n"
+                "  return dataCap.value?.enabled == false;\n"
+                "});\n"
+                "final isUserExpiredProvider = Provider<bool>((ref) {\n"
+                "  return ref.watch(\n"
+                "    homeProvider.select(\n"
+                "      (value) => value.value?.legacyUserData.isExpired ?? false,\n"
+                "    ),\n"
+                "  );\n"
+                "});\n"
+                "final proRenewalProvider = Provider<ProRenewalInfo>((ref) {\n"
+                "  final user = ref.watch(homeProvider);\n"
+                "  if (user == null) return ProRenewalInfo.none;\n"
+                "  return ProRenewalInfo.none;\n"
+                "});\n",
+                encoding="utf-8",
+            )
+            home = root / "lib" / "features" / "home" / "provider"
+            home.mkdir(parents=True)
+            (home / "home_notifier.dart").write_text(
+                "    if (!isPro) {\n"
+                "      unawaited(_resetServerLocationIfDataCapped());\n"
+                "    }\n",
+                encoding="utf-8",
+            )
+            services = root / "lib" / "core" / "services"
+            services.mkdir(parents=True)
+            (services / "injection_container.dart").write_text(
+                "  if (PlatformUtils.isIOS) {\n"
+                "    // StoreKit can deliver pending transaction updates at launch;\n"
+                "    appPurchase.init();\n"
+                "  }\n",
+                encoding="utf-8",
+            )
+            plans = root / "lib" / "features" / "plans" / "provider"
+            plans.mkdir(parents=True)
+            (plans / "plans_notifier.dart").write_text(
+                "import 'package:lantern/core/common/common.dart';\n"
+                "Future<bool> _loadStoreProducts() async {\n"
+                "    if (!isStoreVersion()) {\n"
+                "      return true;\n"
+                "    }\n"
+                "    return true;\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            setting = root / "lib" / "features" / "setting"
+            setting.mkdir(parents=True)
+            (setting / "setting.dart").write_text(
+                "import 'package:lantern/core/common/common.dart';\n"
+                "if (userLoggedIn || isUserPro) {}\n"
+                "if (isUserPro || isExpired) {}\n"
+                "if (!isStoreVersion()) ...[\n"
+                "if (canUseStoreBilling() && !isUserPro) ...[\n",
+                encoding="utf-8",
+            )
+            account = root / "lib" / "features" / "account"
+            account.mkdir(parents=True)
+            (account / "account.dart").write_text(
+                "import 'package:lantern/core/common/common.dart';\n"
+                "final isExpired = ref.watch(isUserExpiredProvider);\n"
+                "final isPro = ref.watch(isUserProProvider);\n"
+                "if (isUserFree) {}\n",
+                encoding="utf-8",
+            )
+            patch_lite_features(root)
+            self.assertIn("enablePayments = false", (common / "app_build_info.dart").read_text(encoding="utf-8"))
+            providers = (ref_dir / "ref.dart").read_text(encoding="utf-8")
+            self.assertIn("isUserProProvider = Provider<bool>((ref) => true)", providers)
+            self.assertIn("canSelectServerProvider = Provider<bool>((ref) => true)", providers)
+            self.assertIn("ProRenewalInfo.none", providers)
+            self.assertNotIn("dataCapInfoProvider", providers)
+            self.assertNotIn("_resetServerLocationIfDataCapped());", (home / "home_notifier.dart").read_text(encoding="utf-8"))
+            self.assertIn("PlatformUtils.isIOS && AppBuildInfo.enablePayments", (services / "injection_container.dart").read_text(encoding="utf-8"))
+            self.assertIn("!AppBuildInfo.enablePayments || !isStoreVersion()", (plans / "plans_notifier.dart").read_text(encoding="utf-8"))
+            self.assertIn("if (isAuthenticated)", (setting / "setting.dart").read_text(encoding="utf-8"))
+            setting_text = (setting / "setting.dart").read_text(encoding="utf-8")
+            self.assertIn("AppBuildInfo.enablePayments && (isUserPro || isExpired)", setting_text)
+            self.assertIn("AppBuildInfo.enablePayments && !isStoreVersion()", setting_text)
+            self.assertIn("AppBuildInfo.enablePayments && canUseStoreBilling()", setting_text)
+            account_text = (account / "account.dart").read_text(encoding="utf-8")
+            self.assertIn("AppBuildInfo.enablePayments && ref.watch", account_text)
+            self.assertIn("AppBuildInfo.enablePayments && isUserFree", account_text)
+
 
 if __name__ == "__main__":
     unittest.main()

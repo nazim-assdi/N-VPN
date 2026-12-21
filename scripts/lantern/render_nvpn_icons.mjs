@@ -23,6 +23,12 @@ const variants = {
     .replaceAll("#A7F3D0", "#FEF3C7"),
 };
 
+const adaptiveForeground = original.replace(/<rect\b[^>]*\/>\s*/, "");
+await sharp(Buffer.from(adaptiveForeground))
+  .resize(512, 512, { fit: "contain" })
+  .png()
+  .toFile(path.join(assets, "nvpn_adaptive_foreground.png"));
+
 const pngs = [
   ["nvpn_app_icon.png", "app"],
   ["nvpn_connected.png", "connected"],

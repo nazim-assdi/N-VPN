@@ -1,32 +1,30 @@
-# N-VPN
+# N-VPN Lite
 
-**N-VPN is the Lantern native VPN client, rebranded and packaged as an N Tech application.**
+**N-VPN Lite is the N Tech VPN app built from the pinned Lantern native client and Radiance networking runtime.**
 
-This repository now has one client codebase: the pinned Flutter client from [getlantern/lantern](https://github.com/getlantern/lantern), together with its matching [Radiance](https://github.com/getlantern/radiance) networking runtime. The old React/Tauri application, separate WireGuard-only mobile applications and custom legacy backend have been removed from the active project.
+The project keeps one native client codebase for Android, Windows, Linux, macOS and iOS. The Lite overlay removes the purchase flow from the client, opens client-side Pro feature gates, applies N-VPN artwork across the app, and builds smaller release packages.
 
-## What is N-VPN now?
+## What Lite changes
 
-- The same upstream Lantern client UI, connection flows and networking engine from the pinned Lantern source revision.
-- N-VPN product name, app icon, package/bundle identifiers, URI scheme (`nvpn://`) and isolated background-service names.
-- The upstream native platform projects for Android, Windows, Linux, macOS and iOS.
-- The matching Radiance daemon and native tunnel integration.
-- An optional self-hosted private-server manager built from the corresponding Lantern server-manager and lantern-box source.
+- N-VPN Lite product identity, package labels, nvpn:// links and original artwork for launcher, adaptive launcher, tray, notification, splash and desktop resources.
+- Client-side Pro/upgrade prompts and subscription expiry/renewal notices are disabled. Store payment listeners and product lookups are not started.
+- Manual server selection and other client-side gated features are available without an in-app purchase.
+- Android packages are release-mode, ARM64-only APKs, avoiding a debug universal APK with duplicated 32-bit and 64-bit native libraries.
+- Android system Always-on VPN starts restore the saved profile; Android Settings still controls whether Always-on and lockdown are enabled.
+- The built-in Smart Location continues to select the fastest available measured server automatically.
 
-This is a source-based N-VPN rebrand of the pinned open-source client. It is not an official Lantern release and does not use Lantern's production account, subscription, configuration or telemetry API endpoints. Product-facing behavior remains based on the pinned upstream release unless changed in the N-VPN overlay.
+**Server-side limits still apply.** This is a client-side free-first build, not a replacement for the service that issues server profiles. A server or provider can still enforce bandwidth, location, account or quota rules. N-VPN does not currently operate a public global server fleet or its own account/billing control plane.
 
 ## Source layout
 
-The client source is kept as an explicit Git submodule so the upstream revision and GPL notices remain traceable:
+- third_party/lantern: Flutter client and native platform projects.
+- third_party/radiance: native Go tunnel/runtime.
+- third_party/lantern-server-manager: optional self-hosted server manager.
+- third_party/lantern-box: optional sing-box data plane.
+- scripts/lantern: N-VPN Lite identity, feature gates, Always-on integration, icon generation and regression tests.
+- assets/nvpn.svg: original N-VPN artwork used to generate product icons.
 
-- `third_party/lantern`: Flutter client and native platform projects.
-- `third_party/radiance`: native Go tunnel/runtime.
-- `third_party/lantern-server-manager`: optional private-server control plane.
-- `third_party/lantern-box`: optional sing-box data plane.
-- `scripts/lantern`: N-VPN identity, URL-isolation, packaging and regression-test overlay.
-- `infra/lantern`: private-server systemd units and installer.
-- `docs`: N-VPN integration, privacy, terms and private-server instructions.
-
-Clone the complete source, including all four pinned components:
+Clone with all pinned submodules:
 
 ```bash
 git clone --recurse-submodules https://github.com/nazim-assdi/N-VPN.git
@@ -34,31 +32,24 @@ cd N-VPN
 git submodule update --init --recursive
 ```
 
-The source pins are intentional. Do not update a submodule independently without checking compatibility and updating the regression tests.
-
 ## Build packages
 
-Open **Actions** in this repository and run the **N-VPN Lantern/Radiance native client** workflow.
+Open **Actions → N-VPN Lantern/Radiance native client** and run the workflow. It builds the ARM64 Android release APK, Linux DEB, Windows installer and private-server binaries. The Apple workflow creates an unsigned macOS app and an iOS simulator artifact; signed Apple distribution requires the distributor's own developer credentials.
 
-The workflow verifies source pins and the N-VPN overlay, then builds:
+Download the installable packages from the corresponding successful Actions run. Passing source-overlay tests is not the same as testing a live VPN connection.
 
-- Windows native client and N-VPN installer.
-- Android APK.
-- Linux DEB package.
-- Linux private-server package.
+## Android Always-on
 
-The separate **N-VPN Lantern/Radiance Apple clients** workflow builds an unsigned macOS app and an iOS simulator build. Signed macOS/iOS distribution requires the developer's own Apple signing credentials.
+Install N-VPN Lite, launch it and grant Android's VPN permission. Then open **Android Settings → Network/Connections → VPN → N-VPN Lite** and enable **Always-on VPN**. For stricter fail-closed behavior, optionally enable **Block connections without VPN**. Android may block ordinary network access while the VPN is unavailable, so test this setting on the networks you use.
 
-Build outputs are published as GitHub Actions artifacts for the corresponding run. A passing source-overlay test does not by itself prove that a device can connect to a production VPN server; install the platform artifact and test an actual tunnel separately.
+The app is eligible for Android Always-on startup and restores the saved profile when Android starts the VPN service. A normal app cannot silently switch the OS setting on.
 
-## Servers and availability
+## Servers
 
-N-VPN does **not** currently operate a public global server fleet, public country directory, account service or subscription backend. Lantern's production service URLs are redirected to reserved `.invalid` hosts in the N-VPN build. A working public VPN service requires N-VPN-operated servers and control-plane infrastructure to be separately deployed and verified.
-
-You can build and deploy the optional private-server manager to a Linux VPS that you control. Start with [Private server setup](docs/FIRST_GATEWAY_SETUP.md) and read the [server manager guide](docs/PRIVATE_SERVER_MANAGER.md). Running GitHub Actions builds does not create or pay for a VPS.
+The private-server manager can be built for a Linux VPS that you own or administer. It does not provision a VPS, open provider firewalls or create a public global server network. Read docs/FIRST_GATEWAY_SETUP.md and docs/PRIVATE_SERVER_MANAGER.md.
 
 ## Licensing
 
-The pinned upstream Lantern, Radiance, lantern-server-manager and lantern-box components are GPL-3.0 projects. Their upstream license and copyright notices must be retained. Distributed builds must comply with GPL-3.0, including providing the corresponding source and applicable build materials. N-VPN's own icon and product identity do not remove those obligations.
+The pinned upstream Lantern, Radiance, lantern-server-manager and lantern-box sources are GPL-3.0 projects. Their copyright and license notices must be retained. Binary distributions must comply with GPL-3.0, including applicable corresponding-source and build-material requirements. N-VPN's icon and product name do not remove those obligations.
 
-N-VPN is an independent rebrand, not an official Lantern product. See [the integration and source-pin notes](docs/LANTERN_FORK_INTEGRATION.md).
+N-VPN Lite is an independent rebrand, not an official Lantern release. See docs/LANTERN_FORK_INTEGRATION.md.

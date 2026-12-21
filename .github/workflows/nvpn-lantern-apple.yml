@@ -63,14 +63,14 @@ jobs:
         working-directory: third_party/lantern
         env:
           APP: nvpn
-          INSTALLER_NAME: nvpn-installer
-          CAPITALIZED_APP: N-VPN
+          INSTALLER_NAME: nvpn-lite-installer
+          CAPITALIZED_APP: N-VPN Lite
           CGO_ENABLED: "1"
         run: |
           go version
           flutter --version
           make install-gomobile
-          make macos CAPITALIZED_APP=N-VPN
+          make macos 'CAPITALIZED_APP=N-VPN Lite'
           make pubget gen
           flutter build macos --release --no-codesign
           APP_PATH="$(find build/macos/Build/Products/Release -maxdepth 1 -type d -name '*.app' -print -quit)"
@@ -80,8 +80,8 @@ jobs:
         working-directory: third_party/lantern
         env:
           APP: nvpn
-          INSTALLER_NAME: nvpn-installer
-          CAPITALIZED_APP: N-VPN
+          INSTALLER_NAME: nvpn-lite-installer
+          CAPITALIZED_APP: N-VPN Lite
           CGO_ENABLED: "1"
         run: |
           make ios-compile-check

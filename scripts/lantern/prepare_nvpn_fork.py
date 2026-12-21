@@ -126,10 +126,10 @@ def patch_app_urls(lantern: Path) -> None:
         ("https://unbounded.lantern.io", REPOSITORY_URL),
         ("https://s3.amazonaws.com/lantern.io/releases/production/latest",
          REPOSITORY_URL + "/releases/latest/download"),
-        ("lantern-installer-armv7.apk", "nvpn-installer-armv7.apk"),
-        ("lantern-installer.apk", "nvpn-installer.apk"),
-        ("lantern-installer.exe", "nvpn-installer.exe"),
-        ("lantern-installer.dmg", "nvpn-installer.dmg"),
+        ("lantern-installer-armv7.apk", "nvpn-lite-installer.apk"),
+        ("lantern-installer.apk", "nvpn-lite-installer.apk"),
+        ("lantern-installer.exe", "nvpn-lite-installer.exe"),
+        ("lantern-installer.dmg", "nvpn-lite-installer.dmg"),
         ("https://update.getlantern.org/update/lantern", "https://updates.nvpn.invalid/update/nvpn"),
         ("https://update.staging.iantem.io/update/lantern/appcast.xml?channel=beta",
          "https://updates.nvpn.invalid/update/nvpn/appcast.xml?channel=beta"),
@@ -148,13 +148,13 @@ def patch_android_identity(lantern: Path) -> None:
     replace_once(gradle, 'packageName                 : "org.getlantern.lantern"',
                  'packageName                 : "com.ntech.nvpn"', "Android app ID")
     replace_once(gradle, 'appName                     : "Lantern"',
-                 'appName                     : "N-VPN"', "Android app label")
+                 'appName                     : "N-VPN Lite"', "Android app label")
     replace_once(gradle, 'sessionName                 : "LanternVpn"',
                  'sessionName                 : "NVpn"', "Android VPN session")
     replace_once(gradle, 'appAuthScheme: stealthMode ? "mobileapp" : "lantern"',
                  'appAuthScheme: stealthMode ? "mobileapp" : "nvpn"', "Android auth URI scheme")
     replace_once(lantern / "pubspec.yaml", "description: Lantern",
-                 "description: N-VPN · N Tech", "Flutter package description")
+                 "description: N-VPN Lite · N Tech", "Flutter package description")
 
     manifest = lantern / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
     text = manifest.read_text(encoding="utf-8")
@@ -165,7 +165,7 @@ def patch_android_identity(lantern: Path) -> None:
     replace_once(build_info, "defaultValue: 'org.getlantern.lantern'",
                  "defaultValue: 'com.ntech.nvpn'", "Dart Android app ID")
     replace_once(build_info, "defaultValue: 'Lantern'",
-                 "defaultValue: 'N-VPN'", "Dart app label")
+                 "defaultValue: 'N-VPN Lite'", "Dart app label")
     replace_once(build_info, "defaultValue: 'LanternVpn'",
                  "defaultValue: 'NVpn'", "Dart VPN session")
     replace_once(build_info, "defaultValue: 'lantern'",
@@ -176,41 +176,41 @@ def patch_desktop_branding(lantern: Path) -> None:
     text = windows.read_text(encoding="utf-8")
     text = text.replace("app_id: 5B599538-42C1-4026-A579-AF079F21A65E",
                         "app_id: 88B40E83-1211-4D29-93A5-43AA8603F42A")
-    text = text.replace("display_name: Lantern", "display_name: N-VPN")
+    text = text.replace("display_name: Lantern", "display_name: N-VPN Lite")
     text = text.replace("publisher: getlantern", "publisher: N Tech")
     text = text.replace("publisher_url: https://github.com/getlantern/lantern",
                         f"publisher_url: {REPOSITORY_URL}")
-    text = text.replace("install_dir_name: Lantern", "install_dir_name: N-VPN")
+    text = text.replace("install_dir_name: Lantern", "install_dir_name: N-VPN Lite")
     windows.write_text(text, encoding="utf-8")
 
     runner = lantern / "windows" / "runner" / "main.cpp"
     text = runner.read_text(encoding="utf-8")
     text = text.replace("org.getlantern.lantern.single-instance", "com.ntech.nvpn.client.single-instance")
     text = text.replace("org.getlantern.lantern.window-ready", "com.ntech.nvpn.client.window-ready")
-    text = text.replace('window.Create(L"lantern"', 'window.Create(L"N-VPN"')
+    text = text.replace('window.Create(L"lantern"', 'window.Create(L"N-VPN Lite"')
     runner.write_text(text, encoding="utf-8")
 
     rc = lantern / "windows" / "runner" / "Runner.rc"
     text = rc.read_text(encoding="utf-8")
     text = text.replace("org.getlantern", "N Tech")
     text = text.replace("getlantern", "N Tech")
-    text = text.replace('"lantern"', '"N-VPN"')
+    text = text.replace('"lantern"', '"N-VPN Lite"')
     rc.write_text(text, encoding="utf-8")
 
     deb = lantern / "linux" / "packaging" / "deb" / "make_config.yaml"
     text = deb.read_text(encoding="utf-8")
-    text = text.replace("display_name: Lantern", "display_name: N-VPN")
-    text = text.replace("package_name: Lantern", "package_name: nvpn")
+    text = text.replace("display_name: Lantern", "display_name: N-VPN Lite")
+    text = text.replace("package_name: Lantern", "package_name: nvpn-lite")
     text = text.replace("  name: teamlantern\n  email: admin@getlantern.org", "  name: N Tech")
-    text = text.replace("  - Lantern", "  - N-VPN")
+    text = text.replace("  - Lantern", "  - N-VPN Lite")
     text = text.replace("generic_name: Lantern", "generic_name: VPN")
     deb.write_text(text, encoding="utf-8")
 
     nfpm = lantern / "linux" / "packaging" / "nfpm.yaml"
     text = nfpm.read_text(encoding="utf-8")
-    text = text.replace("name: lantern", "name: nvpn", 1)
+    text = text.replace("name: lantern", "name: nvpn-lite", 1)
     text = text.replace("maintainer: teamlantern <admin@getlantern.org>", "maintainer: N Tech")
-    text = text.replace("description: Lantern", "description: N-VPN")
+    text = text.replace("description: Lantern", "description: N-VPN Lite")
     text = text.replace("vendor: teamlantern", "vendor: N Tech")
     text = text.replace("homepage: https://getlantern.org", f"homepage: {REPOSITORY_URL}")
     text = text.replace("license: Other", "license: GPL-3.0")
@@ -218,11 +218,254 @@ def patch_desktop_branding(lantern: Path) -> None:
 
     desktop = lantern / "linux" / "packaging" / "desktop" / "lantern.desktop"
     text = desktop.read_text(encoding="utf-8")
-    text = text.replace("Name=Lantern", "Name=N-VPN")
+    text = text.replace("Name=Lantern", "Name=N-VPN Lite")
     text = text.replace("GenericName=Lantern", "GenericName=VPN")
     text = text.replace("Comment=Lantern Internet Freedom Tool", "Comment=N-VPN secure connection client")
-    text = text.replace("Keywords=Lantern;", "Keywords=N-VPN;")
+    text = text.replace("Keywords=Lantern;", "Keywords=N-VPN Lite;")
     desktop.write_text(text, encoding="utf-8")
+
+
+
+def patch_lite_features(lantern: Path) -> None:
+    """Expose client-side feature gates in Lite and disable in-app billing."""
+    build_info = lantern / "lib" / "core" / "common" / "app_build_info.dart"
+    replace_once(build_info, "static const bool enablePayments = !suppressIdentifyingFeatures;",
+                 "static const bool enablePayments = false;", "N-VPN Lite payment switch")
+
+    providers = lantern / "lib" / "core" / "extensions" / "ref.dart"
+    replace_once(providers,
+        """final isUserProProvider = Provider<bool>((ref) {
+  return ref.watch(
+    homeProvider.select((value) => value.value?.legacyUserData.isPro ?? false),
+  );
+});""",
+        "final isUserProProvider = Provider<bool>((ref) => true);",
+        "Lite feature entitlement")
+    replace_once(providers,
+        """final canSelectServerProvider = Provider<bool>((ref) {
+  if (ref.watch(isUserProProvider)) return true;
+  final dataCap = ref.watch(dataCapInfoProvider);
+  // AsyncValue.value keeps the previous result while refetching or after an
+  // error, which may predate a Pro-to-free downgrade.
+  if (dataCap.isLoading || dataCap.hasError) return false;
+  return dataCap.value?.enabled == false;
+});""",
+        "final canSelectServerProvider = Provider<bool>((ref) => true);",
+        "Lite server selection")
+    replace_once(providers,
+        """final isUserExpiredProvider = Provider<bool>((ref) {
+  return ref.watch(
+    homeProvider.select(
+      (value) => value.value?.legacyUserData.isExpired ?? false,
+    ),
+  );
+});""",
+        "final isUserExpiredProvider = Provider<bool>((ref) => false);",
+        "Lite expired-plan state")
+    replace_pattern(providers,
+        r"final proRenewalProvider = Provider<ProRenewalInfo>\(\(ref\) \{[\s\S]*?\n\}\);\n",
+        "final proRenewalProvider = Provider<ProRenewalInfo>((ref) => ProRenewalInfo.none);\n",
+        "Lite renewal notices")
+
+    home = lantern / "lib" / "features" / "home" / "provider" / "home_notifier.dart"
+    replace_once(home,
+        """    if (!isPro) {
+      unawaited(_resetServerLocationIfDataCapped());
+    }
+""",
+        """    // Lite retains the user's selected location locally. Actual profile
+    // quota and access policies remain controlled by the service.
+""",
+        "Lite location retention")
+
+    injection = lantern / "lib" / "core" / "services" / "injection_container.dart"
+    replace_once(injection,
+        "  if (PlatformUtils.isIOS) {\n    // StoreKit can deliver pending transaction updates at launch;",
+        "  if (PlatformUtils.isIOS && AppBuildInfo.enablePayments) {\n    // StoreKit can deliver pending transaction updates at launch;",
+        "Lite iOS purchase listener")
+
+    plans = lantern / "lib" / "features" / "plans" / "provider" / "plans_notifier.dart"
+    contents = plans.read_text(encoding="utf-8")
+    app_build_info_import = "import 'package:lantern/core/common/app_build_info.dart';"
+    if app_build_info_import not in contents:
+        marker = "import 'package:lantern/core/common/common.dart';"
+        if marker not in contents:
+            raise PrepareError(f"Cannot add Lite payment flag import: {plans}")
+        contents = contents.replace(marker, marker + "\n" + app_build_info_import, 1)
+    old = """    if (!isStoreVersion()) {
+      return true;
+    }"""
+    new = """    if (!AppBuildInfo.enablePayments || !isStoreVersion()) {
+      return true;
+    }"""
+    if old in contents:
+        contents = contents.replace(old, new, 1)
+    elif new not in contents:
+        raise PrepareError(f"Could not disable store catalog lookup: {plans}")
+    plans.write_text(contents, encoding="utf-8")
+
+    setting = lantern / "lib" / "features" / "setting" / "setting.dart"
+    contents = setting.read_text(encoding="utf-8")
+    contents = contents.replace("if (userLoggedIn || isUserPro)", "if (isAuthenticated)")
+    contents = contents.replace("if (!isStoreVersion()) ...[",
+                                "if (AppBuildInfo.enablePayments && !isStoreVersion()) ...[")
+    contents = contents.replace("if (canUseStoreBilling() && !isUserPro)",
+                                "if (AppBuildInfo.enablePayments && canUseStoreBilling() && !isUserPro)")
+    contents = contents.replace("if (isUserPro || isExpired)",
+                                "if (AppBuildInfo.enablePayments && (isUserPro || isExpired))")
+    if "package:lantern/core/common/app_build_info.dart" not in contents:
+        contents = contents.replace(
+            "import 'package:lantern/core/common/common.dart';",
+            "import 'package:lantern/core/common/common.dart';\nimport 'package:lantern/core/common/app_build_info.dart';", 1)
+    setting.write_text(contents, encoding="utf-8")
+
+    account = lantern / "lib" / "features" / "account" / "account.dart"
+    contents = account.read_text(encoding="utf-8")
+    if "package:lantern/core/common/app_build_info.dart" not in contents:
+        contents = contents.replace(
+            "import 'package:lantern/core/common/common.dart';",
+            "import 'package:lantern/core/common/common.dart';\nimport 'package:lantern/core/common/app_build_info.dart';", 1)
+    contents = contents.replace("final isExpired = ref.watch(isUserExpiredProvider);",
+        "final isExpired = AppBuildInfo.enablePayments && ref.watch(isUserExpiredProvider);")
+    contents = contents.replace("final isPro = ref.watch(isUserProProvider);",
+        "final isPro = AppBuildInfo.enablePayments && ref.watch(isUserProProvider);")
+    contents = contents.replace("if (isUserFree)", "if (AppBuildInfo.enablePayments && isUserFree)")
+    account.write_text(contents, encoding="utf-8")
+
+
+def patch_android_lite_build(lantern: Path) -> None:
+    """Switch Android to a release package containing only arm64-v8a."""
+    abi_file = lantern / "android" / "abi-targets.properties"
+    replace_once(abi_file, "android.abis=armeabi-v7a,arm64-v8a",
+                 "android.abis=arm64-v8a", "Lite Android 64-bit ABI")
+    makefile = lantern / "Makefile"
+    replace_once(makefile,
+        "\t$(call android_apk_for_abi,armeabi-v7a,android-arm,$(ANDROID_RELEASE_APK_ARMV7))",
+        '\t@echo "N-VPN Lite: skipping 32-bit ARM APK; arm64-v8a release only"',
+        "Lite Android ARM32 package removal")
+
+
+def patch_android_always_on(lantern: Path) -> None:
+    """Recognize OS-managed Android Always-on starts, and mark all app starts."""
+    service = lantern / "android" / "app" / "src" / "main" / "kotlin" / "org" / "getlantern" / "lantern" / "service" / "LanternVpnService.kt"
+    replace_once(service,
+        '        const val ACTION_TILE_START = "org.getlantern.TILE_START"\n',
+        '        const val ACTION_TILE_START = "org.getlantern.TILE_START"\n'
+        '        const val EXTRA_APP_REQUEST = "com.ntech.nvpn.APP_REQUEST"\n',
+        "Always-on intent marker")
+    replace_once(service,
+        """        instance = this
+        val action = intent?.action ?: return START_NOT_STICKY
+        if (!MainActivity.receiverRegistered) {""",
+        """        instance = this
+        val action = intent?.action
+        val appRequested = intent?.getBooleanExtra(EXTRA_APP_REQUEST, false) == true
+        if (!appRequested) {
+            // Android launches this service without the app marker when
+            // Always-on VPN is enabled. Restore the saved connection profile.
+            if (action == null || action == VpnService.SERVICE_INTERFACE) {
+                if (!MainActivity.receiverRegistered) {
+                    VpnStatusManager.registerVPNStatusReceiver()
+                    MainActivity.receiverRegistered = true
+                }
+                AppLogger.i(TAG, "System Always-on start; restoring saved VPN profile")
+                serviceScope.launch { startVPN() }
+                return START_STICKY
+            }
+            return START_NOT_STICKY
+        }
+        if (action == null) return START_NOT_STICKY
+        if (!MainActivity.receiverRegistered) {""",
+        "Always-on system restore path")
+
+    main = lantern / "android" / "app" / "src" / "main" / "kotlin" / "org" / "getlantern" / "lantern" / "MainActivity.kt"
+    replace_once(main,
+        """            val radianceIntent = Intent(this, LanternVpnService::class.java).apply {
+                action = LanternVpnService.ACTION_START_RADIANCE
+            }""",
+        """            val radianceIntent = Intent(this, LanternVpnService::class.java).apply {
+                action = LanternVpnService.ACTION_START_RADIANCE
+                putExtra(LanternVpnService.EXTRA_APP_REQUEST, true)
+            }""",
+        "MainActivity Radiance marker")
+    replace_once(main,
+        """                val intent = Intent(this@MainActivity, LanternVpnService::class.java).apply {
+                    if (tag == null) {
+                        action = LanternVpnService.ACTION_START_VPN
+                    } else {
+                        action = LanternVpnService.ACTION_CONNECT_TO_SERVER
+                        putExtra("tag", tag)
+                    }
+                }""",
+        """                val intent = Intent(this@MainActivity, LanternVpnService::class.java).apply {
+                    if (tag == null) {
+                        action = LanternVpnService.ACTION_START_VPN
+                    } else {
+                        action = LanternVpnService.ACTION_CONNECT_TO_SERVER
+                        putExtra("tag", tag)
+                    }
+                    putExtra(LanternVpnService.EXTRA_APP_REQUEST, true)
+                }""",
+        "MainActivity VPN marker")
+    replace_once(main, ".setAction(LanternVpnService.ACTION_STOP_VPN)",
+        ".setAction(LanternVpnService.ACTION_STOP_VPN)\n                        .putExtra(LanternVpnService.EXTRA_APP_REQUEST, true)",
+        "MainActivity stop marker")
+
+    tile = lantern / "android" / "app" / "src" / "main" / "kotlin" / "org" / "getlantern" / "lantern" / "service" / "QuickTileService.kt"
+    replace_once(tile, "                    action = LanternVpnService.ACTION_TILE_START\n",
+        "                    action = LanternVpnService.ACTION_TILE_START\n"
+        "                    putExtra(LanternVpnService.EXTRA_APP_REQUEST, true)\n",
+        "Quick Settings VPN marker")
+    replace_once(tile, "                    this.action = action\n",
+        "                    this.action = action\n"
+        "                    putExtra(LanternVpnService.EXTRA_APP_REQUEST, true)\n",
+        "Quick Settings Radiance marker")
+    replace_once(tile, ".setAction(ACTION_STOP_VPN)",
+        ".setAction(ACTION_STOP_VPN)\n                    .putExtra(LanternVpnService.EXTRA_APP_REQUEST, true)",
+        "Quick Settings stop marker")
+
+    notification = lantern / "android" / "app" / "src" / "main" / "kotlin" / "org" / "getlantern" / "lantern" / "notification" / "NotificationManager.kt"
+    replace_once(notification, ".setAction(ACTION_STOP_VPN)",
+        ".setAction(ACTION_STOP_VPN)\n            .putExtra(LanternVpnService.EXTRA_APP_REQUEST, true)",
+        "Notification stop marker")
+
+    peer_test = lantern / "android" / "app" / "src" / "androidTest" / "kotlin" / "org" / "getlantern" / "lantern" / "PeerNetworkMonitorTest.kt"
+    if peer_test.is_file():
+        contents = peer_test.read_text(encoding="utf-8")
+        old = ".setAction(VpnService.SERVICE_INTERFACE)"
+        new = ".setAction(VpnService.SERVICE_INTERFACE)\n            .putExtra(LanternVpnService.EXTRA_APP_REQUEST, true)"
+        if old in contents:
+            contents = contents.replace(old, new, 1)
+        elif new not in contents:
+            raise PrepareError(f"Could not mark PeerNetworkMonitor test intent: {peer_test}")
+        peer_test.write_text(contents, encoding="utf-8")
+
+    split_test = lantern / "android" / "app" / "src" / "androidTest" / "kotlin" / "org" / "getlantern" / "lantern" / "SplitTunnelCaptureTest.kt"
+    if split_test.is_file():
+        contents = split_test.read_text(encoding="utf-8")
+        old = ".setAction(LanternVpnService.ACTION_START_RADIANCE)"
+        new = ".setAction(LanternVpnService.ACTION_START_RADIANCE).putExtra(LanternVpnService.EXTRA_APP_REQUEST, true)"
+        if old in contents:
+            contents = contents.replace(old, new, 1)
+        elif new not in contents:
+            raise PrepareError(f"Could not mark SplitTunnelCapture test intent: {split_test}")
+        split_test.write_text(contents, encoding="utf-8")
+
+    manifest = lantern / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
+    replace_once(manifest,
+        """            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>""",
+        """            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON"
+                android:value="true" />
+        </service>""",
+        "Always-on VPN manifest declaration")
+
 
 def patch_lantern_box(lantern_box: Path) -> None:
     main = lantern_box / "cmd" / "main.go"
@@ -244,9 +487,9 @@ def patch_server_manager(lantern: Path, manager: Path) -> None:
 
     init_cmd = manager / "cmd" / "cmd_init.go"
     replace_once(init_cmd, "Paste this link into Lantern VPN app:",
-                 "Paste this link into N-VPN app:", "private-server setup instruction")
+                 "Paste this link into N-VPN Lite app:", "private-server setup instruction")
     replace_once(init_cmd, "Or scan this QR code in Lantern VPN app:",
-                 "Or scan this QR code in N-VPN app:", "private-server QR instruction")
+                 "Or scan this QR code in N-VPN Lite app:", "private-server QR instruction")
 
     serve_cmd = manager / "cmd" / "cmd_serve.go"
     replace_once(serve_cmd, "Welcome to Lantern Server Manager.",
@@ -313,7 +556,7 @@ def patch_apple_and_linux_deep_links(lantern: Path) -> None:
 
     ios = lantern / "ios" / "Runner" / "Info.plist"
     replace_once(ios, "<key>CFBundleDisplayName</key>\n\t<string>Lantern</string>",
-                 "<key>CFBundleDisplayName</key>\n\t<string>N-VPN</string>", "iOS display name")
+                 "<key>CFBundleDisplayName</key>\n\t<string>N-VPN Lite</string>", "iOS display name")
     replace_once(ios, "<key>CFBundleName</key>\n\t<string>lantern</string>",
                  "<key>CFBundleName</key>\n\t<string>nvpn</string>", "iOS bundle name")
     replace_once(ios, "<string>org.getlantern.lantern</string>",
@@ -331,7 +574,7 @@ def patch_apple_and_linux_deep_links(lantern: Path) -> None:
     if not desktop.is_file():
         raise PrepareError(f"Linux desktop launcher is missing in {desktop_dir}")
     text = desktop.read_text(encoding="utf-8")
-    text = text.replace("Name=Lantern", "Name=N-VPN")
+    text = text.replace("Name=Lantern", "Name=N-VPN Lite")
     text = text.replace("Exec=lantern %U", "Exec=nvpn %U")
     text = text.replace("Icon=lantern", "Icon=nvpn")
     text = text.replace("MimeType=x-scheme-handler/lantern;", "MimeType=x-scheme-handler/nvpn;")
@@ -345,7 +588,7 @@ def patch_radiance_daemon(radiance: Path) -> None:
     replace_once(windows, 'serviceName = "LanternSvc"',
                  'serviceName = "NVpnSvc"', "Windows VPN service identity")
     replace_once(windows, 'binPath     = "C:\\\\Program Files\\\\Lantern\\\\" + serviceName + ".exe"',
-                 'binPath     = "C:\\\\Program Files\\\\N-VPN\\\\" + serviceName + ".exe"',
+                 'binPath     = "C:\\\\Program Files\\\\N-VPN Lite\\\\" + serviceName + ".exe"',
                  "Windows VPN service install path")
     replace_once(windows, 'Description:  "Lantern Daemon Service"',
                  'Description:  "N-VPN Background VPN Service"', "Windows service description")
@@ -450,7 +693,7 @@ def patch_native_installers(lantern: Path) -> None:
     for old, new in [
         ('#define SvcName          "LanternSvc"', '#define SvcName          "NVpnSvc"'),
         ('#define ProgramDataDir   "{commonappdata}\\Lantern"', '#define ProgramDataDir   "{commonappdata}\\N-VPN"'),
-        ('#define ServiceInstallDir "C:\\Program Files\\Lantern"', '#define ServiceInstallDir "C:\\Program Files\\N-VPN"'),
+        ('#define ServiceInstallDir "C:\\Program Files\\Lantern"', '#define ServiceInstallDir "C:\\Program Files\\N-VPN Lite"'),
         ('SetupMutex=Global\\LanternSetup-{{APP_ID}}', 'SetupMutex=Global\\NvpnSetup-{{APP_ID}}'),
         ("{app}\\arm64\\lanternd.exe", "{app}\\arm64\\nvpnd.exe"),
         ("{app}\\lanternd.exe", "{app}\\nvpnd.exe"),
@@ -539,9 +782,9 @@ def patch_apple_bundle_ids(lantern: Path) -> None:
         if path.parts[-3] == "macos":
             text = text.replace("Lantern.app", "N-VPN.app")
             text = text.replace('INFOPLIST_KEY_CFBundleDisplayName = "Lantern Network Extension";',
-                                'INFOPLIST_KEY_CFBundleDisplayName = "N-VPN Network Extension";')
+                                'INFOPLIST_KEY_CFBundleDisplayName = "N-VPN Lite Network Extension";')
             text = text.replace("INFOPLIST_KEY_CFBundleDisplayName = Lantern;",
-                                "INFOPLIST_KEY_CFBundleDisplayName = N-VPN;")
+                                "INFOPLIST_KEY_CFBundleDisplayName = "N-VPN Lite";")
             text = text.replace("DEVELOPMENT_TEAM[sdk=macosx*] = ACZRKC3LQ9;",
                                 'DEVELOPMENT_TEAM[sdk=macosx*] = "";')
             text = text.replace('CODE_SIGN_IDENTITY = "Developer ID Application: Brave New Software Project, Inc (ACZRKC3LQ9)";',
@@ -623,6 +866,9 @@ def prepare(root: Path, check_only: bool = False) -> None:
     patch_app_urls(lantern)
     patch_android_identity(lantern)
     patch_desktop_branding(lantern)
+    patch_lite_features(lantern)
+    patch_android_lite_build(lantern)
+    patch_android_always_on(lantern)
     patch_nvpn_brand_assets(root, lantern)
     patch_native_installers(lantern)
     patch_apple_bundle_ids(lantern)
@@ -663,9 +909,9 @@ def main() -> int:
     except PrepareError as exc:
         print(f"N-VPN Lantern fork preparation failed: {exc}", file=sys.stderr)
         return 1
-    print("N-VPN Lantern/Radiance and private-server source pins verified.")
+    print("N-VPN Lite Lantern/Radiance source pins verified.")
     if not args.check_only:
-        print("N-VPN branding, nvpn:// private-server invites and disabled upstream account APIs applied.")
+        print("N-VPN Lite branding, free-first client features, arm64 release and Always-on VPN applied.")
     return 0
 
 if __name__ == "__main__":

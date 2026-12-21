@@ -1,0 +1,99 @@
+name: N-VPN Lantern/Radiance Apple clients
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".gitmodules"
+      - "third_party/lantern"
+      - "third_party/radiance"
+      - "scripts/lantern/**"
+      - ".github/workflows/nvpn-lantern-apple.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nvpn-lantern-apple-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apple:
+    name: Full native macOS app and iOS simulator client
+    runs-on: macos-15
+    timeout-minutes: 180
+    steps:
+      - name: Checkout pinned upstream repositories
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Set up Go from the pinned Lantern module
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: third_party/lantern/go.mod
+          cache: true
+          cache-dependency-path: |
+            third_party/lantern/go.sum
+            third_party/radiance/go.sum
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Set up Flutter 3.50.1
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.1"
+          channel: stable
+          cache: true
+          cache-key: flutter-3.50.1-nvpn-lantern-apple
+      - name: Prepare N-VPN branding and service integration
+        run: |
+          python scripts/lantern/prepare_nvpn_fork.py
+          python -m unittest discover -s scripts/lantern -p 'test_*.py' -v
+          npm install --no-save --no-package-lock sharp
+          python -m pip install --disable-pip-version-check pillow
+          node scripts/lantern/render_nvpn_icons.mjs "$GITHUB_WORKSPACE"
+          python scripts/lantern/package_nvpn_icons.py "$GITHUB_WORKSPACE"
+      - name: Build the native macOS VPN framework and app
+        working-directory: third_party/lantern
+        env:
+          APP: nvpn
+          INSTALLER_NAME: nvpn-installer
+          CAPITALIZED_APP: N-VPN
+          CGO_ENABLED: "1"
+        run: |
+          go version
+          flutter --version
+          make install-gomobile
+          make macos
+          make pubget gen
+          make build-macos-release
+          APP_PATH="build/macos/Build/Products/Release/N-VPN.app"
+          test -d "$APP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$RUNNER_TEMP/nvpn-macos-unsigned.zip"
+      - name: Build the unsigned iOS simulator client
+        working-directory: third_party/lantern
+        env:
+          APP: nvpn
+          INSTALLER_NAME: nvpn-installer
+          CAPITALIZED_APP: N-VPN
+          CGO_ENABLED: "1"
+        run: |
+          make ios-compile-check
+          APP_PATH="$(find build/ios -type d -name '*.app' -path '*iphonesimulator*' -print -quit)"
+          test -n "$APP_PATH"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$RUNNER_TEMP/nvpn-ios-simulator-unsigned.zip"
+      - name: Upload native Apple build artefacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvpn-lantern-apple-unsigned
+          path: |
+            ${{ runner.temp }}/nvpn-macos-unsigned.zip
+            ${{ runner.temp }}/nvpn-ios-simulator-unsigned.zip
+          if-no-files-found: error
+          retention-days: 14

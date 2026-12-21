@@ -8,8 +8,12 @@ on:
       - ".gitmodules"
       - "third_party/lantern"
       - "third_party/radiance"
+      - "third_party/lantern-server-manager"
+      - "third_party/lantern-box"
       - "scripts/lantern/**"
+      - "infra/lantern/**"
       - "docs/LANTERN_FORK_INTEGRATION.md"
+      - "docs/PRIVATE_SERVER_MANAGER.md"
       - ".github/workflows/nvpn-lantern-upstream.yml"
 
 permissions:
@@ -28,6 +32,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Set up Node.js for original N-VPN icon assets
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -56,6 +64,73 @@ jobs:
             third_party/lantern-server-manager/LICENSE
             third_party/lantern-box/LICENSE
             docs/LANTERN_FORK_INTEGRATION.md
+          if-no-files-found: error
+          retention-days: 30
+
+  private-server:
+    name: Build N-VPN private server (manager + sing-box data plane)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    needs: overlay-tests
+    steps:
+      - name: Checkout pinned upstream repositories
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Set up Go 1.26 from the pinned server-manager module
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: third_party/lantern-server-manager/go.mod
+          cache: true
+          cache-dependency-path: |
+            third_party/lantern-server-manager/go.sum
+            third_party/lantern-box/go.sum
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Linux build requirements
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential gcc libpcap-dev
+      - name: Apply N-VPN service, executable and API-isolation overlay
+        run: |
+          python scripts/lantern/prepare_nvpn_fork.py
+          python -m unittest discover -s scripts/lantern -p 'test_*.py' -v
+      - name: Build N-VPN sing-box data plane
+        working-directory: third_party/lantern-box
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/artifacts"
+          go build -trimpath -tags "with_gvisor,with_quic,with_dhcp,with_wireguard,with_utls,with_acme,with_clash_api,with_tailscale" -ldflags="-s -w" -o "$GITHUB_WORKSPACE/artifacts/nvpn-box" ./cmd
+      - name: Build N-VPN private server manager
+        working-directory: third_party/lantern-server-manager
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          go build -trimpath -ldflags="-s -w" -o "$GITHUB_WORKSPACE/artifacts/nvpn-server-manager" ./cmd/...
+      - name: Package server units, installer and GPL source notices
+        shell: bash
+        run: |
+          OUT="$GITHUB_WORKSPACE/artifacts"
+          install -m 0644 infra/lantern/nvpn-box.service "$OUT/nvpn-box.service"
+          install -m 0644 infra/lantern/nvpn-server-manager.service "$OUT/nvpn-server-manager.service"
+          install -m 0755 infra/lantern/install-private-server.sh "$OUT/install-private-server.sh"
+          install -m 0644 docs/PRIVATE_SERVER_MANAGER.md "$OUT/README.md"
+          mkdir -p "$OUT/licenses"
+          install -m 0644 third_party/lantern/LICENSE "$OUT/licenses/LANTERN-GPL-3.0.txt"
+          install -m 0644 third_party/radiance/LICENSE "$OUT/licenses/RADIANCE-GPL-3.0.txt"
+          install -m 0644 third_party/lantern-server-manager/LICENSE "$OUT/licenses/SERVER-MANAGER-GPL-3.0.txt"
+          install -m 0644 third_party/lantern-box/LICENSE "$OUT/licenses/LANTERN-BOX-GPL-3.0.txt"
+          chmod 0755 "$OUT/nvpn-box" "$OUT/nvpn-server-manager"
+          test -s "$OUT/nvpn-box"
+          test -s "$OUT/nvpn-server-manager"
+      - name: Upload N-VPN private server package
+        uses: actions/upload-artifact@v4
+        with:
+          name: nvpn-private-server-linux
+          path: artifacts/**
           if-no-files-found: error
           retention-days: 30
 
@@ -103,6 +178,13 @@ jobs:
         run: |
           python scripts/lantern/prepare_nvpn_fork.py
           python -m unittest discover -s scripts/lantern -p 'test_*.py' -v
+      - name: Render N-VPN app, tray and platform icons
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock sharp
+          python -m pip install --disable-pip-version-check pillow
+          node scripts/lantern/render_nvpn_icons.mjs "$GITHUB_WORKSPACE"
+          python scripts/lantern/package_nvpn_icons.py "$GITHUB_WORKSPACE"
       - name: Verify toolchain versions
         working-directory: third_party/lantern
         run: |
@@ -184,6 +266,13 @@ jobs:
         run: |
           python scripts/lantern/prepare_nvpn_fork.py
           python -m unittest discover -s scripts/lantern -p 'test_*.py' -v
+      - name: Render N-VPN app, tray and platform icons
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock sharp
+          python -m pip install --disable-pip-version-check pillow
+          node scripts/lantern/render_nvpn_icons.mjs "$GITHUB_WORKSPACE"
+          python scripts/lantern/package_nvpn_icons.py "$GITHUB_WORKSPACE"
       - name: Install Go desktop dependencies and build Linux packages
         working-directory: third_party/lantern
         env:
@@ -221,6 +310,10 @@ jobs:
           cache-dependency-path: |
             third_party/lantern/go.sum
             third_party/radiance/go.sum
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Set up Flutter 3.50.1
         uses: subosito/flutter-action@v2
         with:
@@ -237,6 +330,13 @@ jobs:
         run: |
           python scripts/lantern/prepare_nvpn_fork.py
           python -m unittest discover -s scripts/lantern -p 'test_*.py' -v
+      - name: Render N-VPN app, tray and platform icons
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock sharp
+          python -m pip install --disable-pip-version-check pillow
+          node scripts/lantern/render_nvpn_icons.mjs "$GITHUB_WORKSPACE"
+          python scripts/lantern/package_nvpn_icons.py "$GITHUB_WORKSPACE"
       - name: Resolve Flutter dependencies and build full Windows client
         working-directory: third_party/lantern
         shell: pwsh

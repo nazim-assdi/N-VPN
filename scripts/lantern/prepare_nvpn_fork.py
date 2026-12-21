@@ -376,14 +376,14 @@ def patch_native_installers(lantern: Path) -> None:
         replace_once(inno, old, new, "Windows installer service identity/path")
     if "[Registry]" not in inno.read_text(encoding="utf-8"):
         text = inno.read_text(encoding="utf-8")
-        insert = """[Registry]
+        insert = r'''[Registry]
 ; Register N-VPN private-server invite links (nvpn://private-server?...).
 Root: HKCU; Subkey: "Software\\Classes\\nvpn"; ValueType: string; ValueName: ""; ValueData: "URL:N-VPN Private Server"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\\Classes\\nvpn"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKCU; Subkey: "Software\\Classes\\nvpn\\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\\{{EXECUTABLE_NAME}}""",0"
 Root: HKCU; Subkey: "Software\\Classes\\nvpn\\shell\\open\\command"; ValueType: string; ValueName: ""; ValueData: """{app}\\{{EXECUTABLE_NAME}}"" ""%1"""
 
-"""
+'''
         text = text.replace("[Icons]\n", insert + "[Icons]\n", 1)
         inno.write_text(text, encoding="utf-8")
 

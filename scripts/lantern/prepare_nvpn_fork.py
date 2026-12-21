@@ -536,7 +536,41 @@ def patch_apple_bundle_ids(lantern: Path) -> None:
     for path in xcode_files:
         text = path.read_text(encoding="utf-8")
         text = text.replace("org.getlantern.lantern", "com.ntech.nvpn")
+        if path.parts[-3] == "macos":
+            text = text.replace("Lantern.app", "N-VPN.app")
+            text = text.replace('INFOPLIST_KEY_CFBundleDisplayName = "Lantern Network Extension";',
+                                'INFOPLIST_KEY_CFBundleDisplayName = "N-VPN Network Extension";')
+            text = text.replace("INFOPLIST_KEY_CFBundleDisplayName = Lantern;",
+                                "INFOPLIST_KEY_CFBundleDisplayName = N-VPN;")
+            text = text.replace("DEVELOPMENT_TEAM[sdk=macosx*] = ACZRKC3LQ9;",
+                                'DEVELOPMENT_TEAM[sdk=macosx*] = "";')
+            text = text.replace('CODE_SIGN_IDENTITY = "Developer ID Application: Brave New Software Project, Inc (ACZRKC3LQ9)";',
+                                'CODE_SIGN_IDENTITY = "";')
+            text = text.replace('PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*] = "MacOS Tunnel Development Profile";',
+                                'PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*] = "";')
+            text = text.replace('PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*] = "Macos Development Profile";',
+                                'PROVISIONING_PROFILE_SPECIFIER[sdk=macosx*] = "";')
+            text = text.replace('TEST_HOST = "$(BUILT_PRODUCTS_DIR)/N-VPN.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Lantern";',
+                                'TEST_HOST = "$(BUILT_PRODUCTS_DIR)/N-VPN.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/N-VPN";')
+            # Keep the Flutter target name Runner, but use N-VPN as its product executable.
+            target_old = '''name = Runner;
+			productName = Runner;
+			productReference = 33CC10ED2044A3C60003C045 /* N-VPN.app */;'''
+            target_new = '''name = Runner;
+			productName = "N-VPN";
+			productReference = 33CC10ED2044A3C60003C045 /* N-VPN.app */;'''
+            if target_old in text:
+                text = text.replace(target_old, target_new, 1)
+        # Remove any remaining Lantern-owned team identifiers from Xcode project
+        # metadata. The user's own signing team is supplied only for a signed build.
+        text = text.replace("ACZRKC3LQ9", "")
         path.write_text(text, encoding="utf-8")
+
+    makefile = lantern / "Makefile"
+    text = makefile.read_text(encoding="utf-8")
+    text = text.replace("org.getlantern.lantern.PacketTunnel.systemextension",
+                        "com.ntech.nvpn.PacketTunnel.systemextension")
+    makefile.write_text(text, encoding="utf-8")
 
     entitlement_files = [
         lantern / "macos" / "PacketTunnel" / "PacketTunnel.entitlements",

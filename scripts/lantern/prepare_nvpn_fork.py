@@ -99,6 +99,8 @@ def patch_app_urls(lantern: Path) -> None:
     pairs = [
         ("https://lantern.io/forums", REPOSITORY_URL + "/issues"),
         ("https://support.lantern.io", REPOSITORY_URL + "/issues"),
+        ("https://github.com/getlantern/lantern-server-manager",
+         REPOSITORY_URL + "/blob/main/docs/FIRST_GATEWAY_SETUP.md"),
         ("https://github.com/getlantern/lantern", REPOSITORY_URL),
         ("https://lantern.io", REPOSITORY_URL),
         ("faq = '$lanternOfficial/faq'", "faq = '$lanternOfficial/blob/main/README.md'"),
@@ -120,8 +122,6 @@ def patch_app_urls(lantern: Path) -> None:
         ("https://update.getlantern.org/update/lantern", "https://updates.nvpn.invalid/update/nvpn"),
         ("https://update.staging.iantem.io/update/lantern/appcast.xml?channel=beta",
          "https://updates.nvpn.invalid/update/nvpn/appcast.xml?channel=beta"),
-        ("https://github.com/getlantern/lantern-server-manager",
-         REPOSITORY_URL + "/blob/main/docs/FIRST_GATEWAY_SETUP.md"),
         ("https://cloud.digitalocean.com/account/billing", "https://console.hetzner.cloud/"),
     ]
     text = path.read_text(encoding="utf-8")

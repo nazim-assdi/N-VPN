@@ -17,6 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 LANTERN_COMMIT = "00623a7997d0b22aa2a34fb5a8951523eac143c9"
 RADIANCE_COMMIT = "de2b85ca383875771fb9ece0396f9af6ac6ecc66"
+SERVER_MANAGER_COMMIT = "6910e75ce3e76d1fc848c4b97ea07fe1a5f305e5"
+LANTERN_BOX_COMMIT = "821e13aad98104157686af4cfd8a0b45cfbd9f1d"
 REPOSITORY_URL = "https://github.com/nazim-assdi/N-VPN"
 API_PLACEHOLDER = "https://api.nvpn.invalid"
 
@@ -61,16 +63,26 @@ def replace_pattern(path: Path, pattern: str, replacement: str, label: str) -> N
         raise PrepareError(f"Could not find expected {label} in {path}")
     path.write_text(updated, encoding="utf-8")
 
-def patch_go_module(lantern: Path) -> None:
-    path = lantern / "go.mod"
+def enable_local_replace(path: Path, active: str) -> None:
     text = path.read_text(encoding="utf-8")
-    active = "replace github.com/getlantern/radiance => ../radiance"
     commented = "// " + active
     if commented in text:
         text = text.replace(commented, active, 1)
     elif active not in text.splitlines():
         text += "\n\n" + active + "\n"
     path.write_text(text, encoding="utf-8")
+
+def patch_go_module(lantern: Path) -> None:
+    enable_local_replace(
+        lantern / "go.mod",
+        "replace github.com/getlantern/radiance => ../radiance",
+    )
+
+def patch_server_manager_go_module(manager: Path) -> None:
+    enable_local_replace(
+        manager / "go.mod",
+        "replace github.com/getlantern/lantern-box => ../lantern-box",
+    )
 
 def patch_radiance_endpoints(radiance: Path) -> None:
     path = radiance / "common" / "constants.go"
@@ -211,19 +223,112 @@ def patch_desktop_branding(lantern: Path) -> None:
     text = text.replace("Keywords=Lantern;", "Keywords=N-VPN;")
     desktop.write_text(text, encoding="utf-8")
 
+def patch_server_manager(lantern: Path, manager: Path) -> None:
+    # Private-server share URLs must open the N-VPN client, not Lantern.
+    server = manager / "cmd" / "server.go"
+    replace_once(server, 'Scheme: "lantern", Host: "private-server"',
+                 'Scheme: "nvpn", Host: "private-server"', "N-VPN private-server invite scheme")
+
+    init_cmd = manager / "cmd" / "cmd_init.go"
+    replace_once(init_cmd, "Paste this link into Lantern VPN app:",
+                 "Paste this link into N-VPN app:", "private-server setup instruction")
+
+    serve_cmd = manager / "cmd" / "cmd_serve.go"
+    replace_once(serve_cmd, "Welcome to Lantern Server Manager.",
+                 "Welcome to N-VPN Private Server Manager.", "private-server welcome text")
+
+    singbox = manager / "common" / "singbox.go"
+    text = singbox.read_text(encoding="utf-8")
+    pairs = [
+        ('const SingBoxExe = "lantern-box"', 'const SingBoxExe = "nvpn-box"'),
+        ('"/etc/lantern-box"', '"/etc/nvpn-box"'),
+        ('"sing-box-extensions.service"', '"nvpn-box.service"'),
+    ]
+    for old, new in pairs:
+        if old in text:
+            text = text.replace(old, new)
+        elif new not in text:
+            raise PrepareError(f"Could not replace server runtime marker in {singbox}: {old}")
+    singbox.write_text(text, encoding="utf-8")
+
+    service = manager / "cloud" / "lantern-server-manager.service"
+    text = service.read_text(encoding="utf-8")
+    text = text.replace("Description=Lantern Server Manager", "Description=N-VPN Private Server Manager")
+    text = text.replace("Documentation=https://github.com/getlantern/lantern-server-manager", f"Documentation={REPOSITORY_URL}/blob/main/docs/PRIVATE_SERVER_MANAGER.md")
+    text = text.replace("/usr/bin/lantern-server-manager serve -d /opt/lantern/data",
+                        "/usr/local/bin/nvpn-server-manager -d /var/lib/nvpn-server --api-port 443 --vpn-port 51820 serve")
+    service.write_text(text, encoding="utf-8")
+
+    # Keep the full module namespace for source compatibility, but remove
+    # Lantern-specific names from the generated private-server link path.
+    readme = manager / "README.md"
+    text = readme.read_text(encoding="utf-8")
+    text = text.replace("Lantern Server Manager", "N-VPN Private Server Manager")
+    text = text.replace("Paste this link into Lantern VPN app", "Paste this link into N-VPN app")
+    readme.write_text(text, encoding="utf-8")
+
+
+def patch_private_server_share_link(lantern: Path) -> None:
+    path = lantern / "lib" / "core" / "common" / "common.dart"
+    old = """  final uri = Uri(
+    scheme: 'https',
+    host: Uri.parse(
+      AppUrls.lanternOfficial,
+    ).host, // ensures host is parsed correctly
+    path: '/private-server',
+    queryParameters: {"""
+    new = """  final uri = Uri(
+    scheme: AppBuildInfo.appAuthScheme,
+    host: 'private-server',
+    queryParameters: {"""
+    replace_once(path, old, new, "N-VPN private-server share URL")
+
+
+def patch_apple_and_linux_deep_links(lantern: Path) -> None:
+    macos = lantern / "macos" / "Runner" / "Info.plist"
+    replace_once(macos, "<string>org.getlantern.lantern</string>",
+                 "<string>com.ntech.nvpn</string>", "macOS URL scheme name")
+    replace_once(macos, "<string>lantern</string>",
+                 "<string>nvpn</string>", "macOS URL scheme")
+    replace_once(macos, "https://update.getlantern.org/update/lantern/appcast.xml?channel=stable",
+                 "https://updates.nvpn.invalid/update/nvpn/appcast.xml?channel=stable",
+                 "macOS update feed")
+
+    ios = lantern / "ios" / "Runner" / "Info.plist"
+    replace_once(ios, "<string>Lantern</string>", "<string>N-VPN</string>", "iOS display name")
+    replace_once(ios, "<string>lantern</string>", "<string>nvpn</string>", "iOS bundle name or URL scheme")
+    replace_once(ios, "<string>org.getlantern.lantern</string>",
+                 "<string>com.ntech.nvpn</string>", "iOS URL scheme name")
+
+    desktop = lantern / "linux" / "packaging" / "desktop" / "lantern.desktop"
+    text = desktop.read_text(encoding="utf-8")
+    text = text.replace("Exec=lantern %U", "Exec=nvpn %U")
+    text = text.replace("Icon=lantern", "Icon=nvpn")
+    text = text.replace("MimeType=x-scheme-handler/lantern;", "MimeType=x-scheme-handler/nvpn;")
+    desktop.write_text(text, encoding="utf-8")
+
+
 def prepare(root: Path, check_only: bool = False) -> None:
     lantern = root / "third_party" / "lantern"
     radiance = root / "third_party" / "radiance"
+    manager = root / "third_party" / "lantern-server-manager"
+    lantern_box = root / "third_party" / "lantern-box"
     require_pin(lantern, LANTERN_COMMIT, "Lantern")
     require_pin(radiance, RADIANCE_COMMIT, "Radiance")
+    require_pin(manager, SERVER_MANAGER_COMMIT, "Lantern Server Manager")
+    require_pin(lantern_box, LANTERN_BOX_COMMIT, "Lantern Box")
     if check_only:
         return
 
     patch_go_module(lantern)
+    patch_server_manager_go_module(manager)
     patch_radiance_endpoints(radiance)
     patch_app_urls(lantern)
     patch_android_identity(lantern)
     patch_desktop_branding(lantern)
+    patch_server_manager(lantern, manager)
+    patch_private_server_share_link(lantern)
+    patch_apple_and_linux_deep_links(lantern)
 
     # The upstream pubspec declares app.env as a Flutter asset. Populate only
     # non-secret N-VPN identifiers; no Lantern credentials are copied.
@@ -238,8 +343,9 @@ def prepare(root: Path, check_only: bool = False) -> None:
 
     # Preserve upstream license/copyright files exactly; branding is applied
     # only to product-facing metadata and service endpoints.
-    if not (lantern / "LICENSE").is_file() or not (radiance / "LICENSE").is_file():
-        raise PrepareError("Upstream GPL-3.0 license files are missing")
+    for source in (lantern, radiance, manager, lantern_box):
+        if not (source / "LICENSE").is_file():
+            raise PrepareError(f"Upstream license file is missing: {source / 'LICENSE'}")
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -251,9 +357,9 @@ def main() -> int:
     except PrepareError as exc:
         print(f"N-VPN Lantern fork preparation failed: {exc}", file=sys.stderr)
         return 1
-    print("N-VPN Lantern/Radiance source pins and product overlay verified.")
+    print("N-VPN Lantern/Radiance and private-server source pins verified.")
     if not args.check_only:
-        print("N-VPN branding applied; Lantern production API endpoints are disabled via .invalid hosts.")
+        print("N-VPN branding, nvpn:// private-server invites and disabled upstream account APIs applied.")
     return 0
 
 if __name__ == "__main__":

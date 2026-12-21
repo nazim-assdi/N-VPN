@@ -393,8 +393,17 @@ def patch_nvpn_brand_assets(root: Path, lantern: Path) -> None:
     text = text.replace("assets/images/lantern_logo.svg", "assets/images/nvpn_wordmark.svg")
     text = text.replace("assets/images/lantern_logo_round.svg", "assets/images/nvpn_mark.svg")
     text = text.replace("assets/images/lantern_pro.svg", "assets/images/nvpn_wordmark.svg")
-    text = text.replace("assets/images/lantern_app_icon.png", "assets/images/nvpn_mark.svg")
+    text = text.replace("assets/images/lantern_app_icon.png", "assets/images/nvpn_app_icon.png")
     text = text.replace("assets/images/app_icon.svg", "assets/images/nvpn_mark.svg")
+    text = text.replace("assets/images/lantern_connected.ico", "assets/images/nvpn_connected.ico")
+    text = text.replace("assets/images/lantern_connected.png", "assets/images/nvpn_connected.png")
+    text = text.replace("assets/images/lantern_disconnected.ico", "assets/images/nvpn_disconnected.ico")
+    text = text.replace("assets/images/lantern_disconnected.png", "assets/images/nvpn_disconnected.png")
+    text = text.replace("assets/images/tray_dark_disconnected.png", "assets/images/tray_nvpn_disconnected.png")
+    text = text.replace("assets/images/tray_dark_connected.png", "assets/images/tray_nvpn_connected.png")
+    text = text.replace("assets/images/lantern_alert.ico", "assets/images/nvpn_alert.ico")
+    text = text.replace("assets/images/lantern_alert.png", "assets/images/nvpn_alert.png")
+    text = text.replace("assets/images/tray_dark_alert.png", "assets/images/tray_nvpn_alert.png")
     image_paths.write_text(text, encoding="utf-8")
 
     icon_svg = assets / "app_icon.svg"

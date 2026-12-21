@@ -452,10 +452,20 @@ def patch_apple_bundle_ids(lantern: Path) -> None:
     for path in entitlement_files:
         text = path.read_text(encoding="utf-8")
         text = text.replace("group.getlantern.lantern", "group.com.ntech.nvpn")
-        text = text.replace("ACZRKC3LQ9.org.getlantern.lantern", "TEAMID.com.ntech.nvpn")
-        # N-VPN has no Lantern universal-link domain; never claim Lantern's domain.
-        text = text.replace("\t\t<string>webcredentials:lantern.io</string>\n", "")
-        text = text.replace("\t\t<string>applinks:lantern.io</string>\n", "")
+        # Remove upstream team and universal-link entitlements. Xcode will
+        # inject the developer's own signing team when a signed build is made.
+        text = re.sub(
+            r"\\s*<key>com.apple.developer.team-identifier</key>\\s*<string>.*?</string>",
+            "", text, flags=re.DOTALL,
+        )
+        text = re.sub(
+            r"\\s*<key>com.apple.developer.application-identifier</key>\\s*<string>.*?</string>",
+            "", text, flags=re.DOTALL,
+        )
+        text = re.sub(
+            r"\\s*<key>com.apple.developer.associated-domains</key>\\s*<array>.*?</array>",
+            "", text, flags=re.DOTALL,
+        )
         path.write_text(text, encoding="utf-8")
 
 def prepare(root: Path, check_only: bool = False) -> None:

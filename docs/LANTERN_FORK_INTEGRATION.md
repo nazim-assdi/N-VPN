@@ -8,10 +8,12 @@ N-VPN is incorporating the upstream **Lantern v11.0.1** open-source client and i
 - Pinned release: `v11.0.1`
 - Pinned commit: `00623a7997d0b22aa2a34fb5a8951523eac143c9`
 - Networking backend: https://github.com/getlantern/radiance
+- Radiance version required by this release: `v0.0.0-20261204115831-de2b85ca3838`
+- Radiance commit pinned in `third_party/radiance`: `de2b85ca383875771fb9ece0396f9af6ac6ecc66`
 - Upstream license: GNU GPL-3.0
 - Upstream Radiance license: GNU GPL-3.0
 
-The complete upstream source is mounted as the Git submodule `third_party/lantern`. Initialize it with:
+The complete upstream source is mounted as the Git submodules `third_party/lantern` and `third_party/radiance`. Their commits are pinned together so the Go modules match the selected Lantern release. Initialize them with:
 
 ```sh
 git submodule update --init --recursive
@@ -43,7 +45,7 @@ Do not remove upstream copyright or license text. Do not ship the Lantern name, 
 
 ## Build requirements
 
-The upstream developer guide pins a recent Flutter 3.50.x toolchain, Go 1.26.12, gomobile and platform SDK toolchains. The user's 8 GB Windows PC is not a good choice for building every platform locally; use GitHub Actions as the build host.
+The upstream developer guide pins Flutter 3.50.1, declares the required Go toolchain in `third_party/lantern/go.mod`, and pins gomobile/gobind in its Makefile. The build workflow reads the Go version from that module file rather than choosing a newer one. The user's 8 GB Windows PC is not a good choice for building every platform locally; use GitHub Actions as the build host.
 
 See `third_party/lantern/README-dev.md` after initializing the submodule for exact platform build steps.
 

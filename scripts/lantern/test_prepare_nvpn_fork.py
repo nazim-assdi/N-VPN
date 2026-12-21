@@ -121,6 +121,15 @@ class OverlayTests(unittest.TestCase):
     def test_desktop_packages_use_unique_nvpn_product_identity(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            (root / "linux" / "CMakeLists.txt").write_text(
+                'set(BINARY_NAME "lantern")\nset(APPLICATION_ID "org.getlantern.lantern")\n',
+                encoding="utf-8",
+            )
+            (root / "windows" / "CMakeLists.txt").parent.mkdir(parents=True)
+            (root / "windows" / "CMakeLists.txt").write_text(
+                'project(lantern LANGUAGES CXX)\nset(BINARY_NAME "lantern")\n',
+                encoding="utf-8",
+            )
             windows = root / "windows" / "packaging" / "exe"
             windows.mkdir(parents=True)
             (windows / "make_config.yaml").write_text(
@@ -312,6 +321,8 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             )
             patch_native_installers(root)
             self.assertIn("LANTERND := nvpnd", (root / "Makefile").read_text(encoding="utf-8"))
+            self.assertIn('set(BINARY_NAME "nvpn")', (root / "linux" / "CMakeLists.txt").read_text(encoding="utf-8"))
+            self.assertIn('set(BINARY_NAME "nvpn")', (root / "windows" / "CMakeLists.txt").read_text(encoding="utf-8"))
             self.assertIn("executable_name: nvpn.exe", (windows / "make_config.yaml").read_text(encoding="utf-8"))
             inno_content = inno.read_text(encoding="utf-8")
             self.assertIn('SvcName          "NVpnSvc"', inno_content)

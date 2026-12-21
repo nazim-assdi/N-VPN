@@ -5,6 +5,7 @@ from pathlib import Path
 from prepare_nvpn_fork import (
     patch_android_identity,
     patch_app_urls,
+    patch_apple_and_linux_deep_links,
     patch_apple_bundle_ids,
     patch_desktop_branding,
     patch_go_module,
@@ -430,6 +431,39 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             service = (manager / "cloud" / "lantern-server-manager.service").read_text(encoding="utf-8")
             self.assertIn("nvpn-server-manager", service)
             self.assertIn("NO_FIREWALLD=1", service)
+
+    def test_linux_deep_link_overlay_accepts_renamed_nvpn_desktop_entry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            macos = root / "macos" / "Runner"
+            macos.mkdir(parents=True)
+            (macos / "Info.plist").write_text(
+                "<string>org.getlantern.lantern</string>\n"
+                "<string>lantern</string>\n"
+                "https://update.getlantern.org/update/lantern/appcast.xml?channel=stable\n",
+                encoding="utf-8",
+            )
+            ios = root / "ios" / "Runner"
+            ios.mkdir(parents=True)
+            (ios / "Info.plist").write_text(
+                "<key>CFBundleDisplayName</key>\n\t<string>Lantern</string>\n"
+                "<key>CFBundleName</key>\n\t<string>lantern</string>\n"
+                "<string>org.getlantern.lantern</string>\n"
+                "<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>lantern</string>\n",
+                encoding="utf-8",
+            )
+            desktop = root / "linux" / "packaging" / "desktop"
+            desktop.mkdir(parents=True)
+            (desktop / "nvpn.desktop").write_text(
+                "Name=N-VPN\nExec=nvpn %U\nIcon=nvpn\n"
+                "MimeType=x-scheme-handler/nvpn;\n",
+                encoding="utf-8",
+            )
+            patch_apple_and_linux_deep_links(root)
+            result = (desktop / "nvpn.desktop").read_text(encoding="utf-8")
+            self.assertIn("Exec=nvpn %U", result)
+            self.assertIn("MimeType=x-scheme-handler/nvpn;", result)
+            self.assertFalse((desktop / "lantern.desktop").exists())
 
     def test_manager_module_uses_local_lantern_box_source(self):
         with tempfile.TemporaryDirectory() as tmp:

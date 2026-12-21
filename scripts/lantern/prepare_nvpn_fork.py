@@ -65,12 +65,10 @@ def patch_go_module(lantern: Path) -> None:
     path = lantern / "go.mod"
     text = path.read_text(encoding="utf-8")
     active = "replace github.com/getlantern/radiance => ../radiance"
-    if active in text:
-        return
     commented = "// " + active
     if commented in text:
         text = text.replace(commented, active, 1)
-    else:
+    elif active not in text.splitlines():
         text += "\n\n" + active + "\n"
     path.write_text(text, encoding="utf-8")
 

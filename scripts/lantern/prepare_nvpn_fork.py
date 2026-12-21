@@ -224,6 +224,18 @@ def patch_desktop_branding(lantern: Path) -> None:
     text = text.replace("Keywords=Lantern;", "Keywords=N-VPN;")
     desktop.write_text(text, encoding="utf-8")
 
+def patch_lantern_box(lantern_box: Path) -> None:
+    main = lantern_box / "cmd" / "main.go"
+    replace_once(main, 'Use:               "lantern-box"',
+                 'Use:               "nvpn-box"', "N-VPN data-plane CLI identity")
+
+    makefile = lantern_box / "cmd" / "Makefile"
+    text = makefile.read_text(encoding="utf-8")
+    text = text.replace("-o lantern-box .", "-o nvpn-box .")
+    text = text.replace("lantern-box", "nvpn-box")
+    makefile.write_text(text, encoding="utf-8")
+
+
 def patch_server_manager(lantern: Path, manager: Path) -> None:
     # Private-server share URLs must open the N-VPN client, not Lantern.
     server = manager / "cmd" / "server.go"
@@ -233,6 +245,8 @@ def patch_server_manager(lantern: Path, manager: Path) -> None:
     init_cmd = manager / "cmd" / "cmd_init.go"
     replace_once(init_cmd, "Paste this link into Lantern VPN app:",
                  "Paste this link into N-VPN app:", "private-server setup instruction")
+    replace_once(init_cmd, "Or scan this QR code in Lantern VPN app:",
+                 "Or scan this QR code in N-VPN app:", "private-server QR instruction")
 
     serve_cmd = manager / "cmd" / "cmd_serve.go"
     replace_once(serve_cmd, "Welcome to Lantern Server Manager.",
@@ -482,6 +496,7 @@ def prepare(root: Path, check_only: bool = False) -> None:
 
     patch_go_module(lantern)
     patch_server_manager_go_module(manager)
+    patch_lantern_box(lantern_box)
     patch_radiance_endpoints(radiance)
     patch_radiance_daemon(radiance)
     patch_app_urls(lantern)

@@ -5,9 +5,14 @@ from pathlib import Path
 from prepare_nvpn_fork import (
     patch_android_identity,
     patch_app_urls,
+    patch_apple_bundle_ids,
     patch_desktop_branding,
     patch_go_module,
+    patch_native_installers,
+    patch_radiance_daemon,
     patch_radiance_endpoints,
+    patch_server_manager,
+    patch_server_manager_go_module,
 )
 
 class OverlayTests(unittest.TestCase):
@@ -168,6 +173,213 @@ class OverlayTests(unittest.TestCase):
             self.assertIn("package_name: nvpn", (deb / "make_config.yaml").read_text(encoding="utf-8"))
             self.assertIn("name: nvpn", (root / "linux" / "packaging" / "nfpm.yaml").read_text(encoding="utf-8"))
             self.assertIn("Name=N-VPN", (desktop / "lantern.desktop").read_text(encoding="utf-8"))
+
+
+    def test_radiance_daemon_uses_distinct_nvpn_service_identities(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            daemon = root / "cmd" / "lanternd"
+            daemon.mkdir(parents=True)
+            (daemon / "lanternd_windows.go").write_text(
+                'serviceName = "LanternSvc"\\n'
+                + 'binPath     = "C:\\\\Program Files\\\\Lantern\\\\" + serviceName + ".exe"\\n'
+                + 'Description:  "Lantern Daemon Service"\\n',
+                encoding="utf-8",
+            )
+            (daemon / "lanternd_linux.go").write_text(
+                'serviceName     = "lanternd"\\n'
+                'systemdUnitPath = "/usr/lib/systemd/system/" + serviceName + ".service"\\n'
+                'Description=Lantern VPN Daemon\\n'
+                'RuntimeDirectory=lantern\\nStateDirectory=lantern\\n'
+                'CacheDirectory=lantern\\nLogsDirectory=lantern\\n',
+                encoding="utf-8",
+            )
+            (daemon / "lanternd_darwin.go").write_text(
+                'serviceName = "com.lantern.lanternd"\\n', encoding="utf-8"
+            )
+            (daemon / "lanternd.go").write_text(
+                'func (daemonArgs) Description() string { return "lanternd — Lantern VPN daemon" }\\n'
+                'slog.Info("Starting lanternd")\\n',
+                encoding="utf-8",
+            )
+            patch_radiance_daemon(root)
+            win = (daemon / "lanternd_windows.go").read_text(encoding="utf-8")
+            linux = (daemon / "lanternd_linux.go").read_text(encoding="utf-8")
+            darwin = (daemon / "lanternd_darwin.go").read_text(encoding="utf-8")
+            main = (daemon / "lanternd.go").read_text(encoding="utf-8")
+            self.assertIn('serviceName = "NVpnSvc"', win)
+            self.assertIn('C:\\\\Program Files\\\\N-VPN\\\\', win)
+            self.assertIn("N-VPN Background VPN Service", win)
+            self.assertIn('serviceName     = "nvpnd"', linux)
+            self.assertIn("RuntimeDirectory=nvpn", linux)
+            self.assertIn('serviceName = "com.ntech.nvpn.nvpnd"', darwin)
+            self.assertIn("nvpnd — N-VPN VPN daemon", main)
+
+    def test_native_installers_register_nvpn_scheme_and_service_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "Makefile").write_text("LANTERND := lanternd\\n", encoding="utf-8")
+            windows = root / "windows" / "packaging" / "exe"
+            windows.mkdir(parents=True)
+            (windows / "make_config.yaml").write_text(
+                "executable_name: lantern.exe\\noutput_base_file_name: lantern.exe\\n",
+                encoding="utf-8",
+            )
+            inno = windows / "inno_setup.iss"
+            inno.write_text(
+                '#define SvcName          "LanternSvc"\\n'
+                + r'#define ProgramDataDir   "{commonappdata}\\Lantern}' + '\\n'
+                + r'#define ServiceInstallDir "C:\\Program Files\\Lantern"' + '\\n'
+                + r'SetupMutex=Global\\LanternSetup-{{APP_ID}}' + '\\n'
+                + r'{app}\\arm64\\lanternd.exe' + '\\n'
+                + r'{app}\\lanternd.exe' + '\\n'
+                + '[Icons]\\n',
+                encoding="utf-8",
+            )
+            deb_dir = root / "linux" / "packaging" / "deb"
+            deb_dir.mkdir(parents=True)
+            (deb_dir / "make_config.yaml").write_text(
+                "display_name: Lantern\\npackage_name: Lantern\\n"
+                "maintainer:\\n  name: teamlantern\\n  email: admin@getlantern.org\\n"
+                "keywords:\\n  - Lantern\\ngeneric_name: Lantern\\n"
+                "systemctl enable --now lanternd.service\\n",
+                encoding="utf-8",
+            )
+            packaging = root / "linux" / "packaging"
+            (packaging / "nfpm.yaml").write_text(
+                "name: lantern\\nmaintainer: teamlantern <admin@getlantern.org>\\n"
+                "description: Lantern\\nvendor: teamlantern\\n"
+                "homepage: https://getlantern.org\\nlicense: Other\\n"
+                "src: /usr/lib/lantern/lantern\\ndst: /usr/bin/lantern\\n"
+                "src: linux/packaging/desktop/lantern.desktop\\n"
+                "src: assets/images/lantern_app_icon.png\\n"
+                "dst: /usr/share/icons/hicolor/128x128/apps/lantern.png\\n"
+                "Exec=lantern %U\\n",
+                encoding="utf-8",
+            )
+            desktop_dir = packaging / "desktop"
+            desktop_dir.mkdir(parents=True)
+            (desktop_dir / "lantern.desktop").write_text(
+                "Name=Lantern\\nExec=lantern %U\\nIcon=lantern\\n"
+                "MimeType=x-scheme-handler/lantern;\\n",
+                encoding="utf-8",
+            )
+
+            patch_native_installers(root)
+            self.assertIn("LANTERND := nvpnd", (root / "Makefile").read_text(encoding="utf-8"))
+            self.assertIn("executable_name: nvpn.exe", (windows / "make_config.yaml").read_text(encoding="utf-8"))
+            inno_content = inno.read_text(encoding="utf-8")
+            self.assertIn('SvcName          "NVpnSvc"', inno_content)
+            self.assertIn("Program Files\\\\N-VPN", inno_content)
+            self.assertIn("[Registry]", inno_content)
+            self.assertIn("Software\\\\Classes\\\\nvpn", inno_content)
+            self.assertIn('ValueData: """{app}', inno_content)
+            self.assertTrue((desktop_dir / "nvpn.desktop").is_file())
+            self.assertIn("Exec=nvpn %U", (desktop_dir / "nvpn.desktop").read_text(encoding="utf-8"))
+            deb_content = (deb_dir / "make_config.yaml").read_text(encoding="utf-8")
+            self.assertIn("package_name: N-VPN", deb_content)
+            self.assertIn("nvpnd.service", deb_content)
+            nfpm_content = (packaging / "nfpm.yaml").read_text(encoding="utf-8")
+            self.assertIn("name: nvpn", nfpm_content)
+            self.assertIn("/usr/bin/nvpn", nfpm_content)
+            self.assertIn("nvpnd.service", nfpm_content)
+
+    def test_apple_bundle_ids_and_entitlements_do_not_use_lantern_team_or_domains(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            paths = [
+                "macos/Runner.xcodeproj/project.pbxproj",
+                "ios/Runner.xcodeproj/project.pbxproj",
+            ]
+            for path in paths:
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("org.getlantern.lantern.PacketTunnel\\n", encoding="utf-8")
+            entitlements = [
+                "macos/PacketTunnel/PacketTunnel.entitlements",
+                "macos/PacketTunnel/PacketTunnelDebug.entitlements",
+                "macos/PacketTunnel/PacketTunnelRelease.entitlements",
+                "macos/Runner/Release.entitlements",
+                "ios/Runner/Runner.entitlements",
+                "ios/Tunnel/Tunnel.entitlements",
+                "ios/LanternWidget/LanternWidget.entitlements",
+            ]
+            for path in entitlements:
+                target = root / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(
+                    "<key>com.apple.developer.team-identifier</key><string>ACZRKC3LQ9</string>\\n"
+                    "<key>com.apple.developer.application-identifier</key><string>ACZRKC3LQ9.org.getlantern.lantern</string>\\n"
+                    "<key>com.apple.developer.associated-domains</key><array><string>applinks:lantern.io</string></array>\\n"
+                    "<key>com.apple.security.application-groups</key><array><string>group.getlantern.lantern</string></array>",
+                    encoding="utf-8",
+                )
+            patch_apple_bundle_ids(root)
+            self.assertIn("com.ntech.nvpn.PacketTunnel", (root / paths[0]).read_text(encoding="utf-8"))
+            for path in entitlements:
+                text = (root / path).read_text(encoding="utf-8")
+                self.assertIn("group.com.ntech.nvpn", text)
+                self.assertNotIn("lantern.io", text)
+                self.assertNotIn("ACZRKC3LQ9", text)
+                self.assertNotIn("org.getlantern", text)
+
+    def test_private_server_manager_generates_nvpn_invites_and_uses_nvpn_box_service(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manager = root / "manager"
+            (manager / "cmd").mkdir(parents=True)
+            (manager / "common").mkdir()
+            (manager / "cloud").mkdir()
+            (manager / "cmd" / "server.go").write_text(
+                'url.URL{Scheme: "lantern", Host: "private-server", RawQuery: q.Encode()}\\n',
+                encoding="utf-8",
+            )
+            (manager / "cmd" / "cmd_init.go").write_text(
+                "Paste this link into Lantern VPN app:\\n", encoding="utf-8"
+            )
+            (manager / "cmd" / "cmd_serve.go").write_text(
+                "Welcome to Lantern Server Manager.", encoding="utf-8"
+            )
+            (manager / "common" / "singbox.go").write_text(
+                'const SingBoxExe = "lantern-box"\\n'
+                'os.MkdirAll("/etc/lantern-box", 0755)\\n'
+                'exec.Command("systemctl", "restart", "sing-box-extensions.service")\\n',
+                encoding="utf-8",
+            )
+            (manager / "cloud" / "lantern-server-manager.service").write_text(
+                "[Unit]\\nDescription=Lantern Server Manager\\n"
+                "Documentation=https://github.com/getlantern/lantern-server-manager\\n"
+                "[Service]\\n"
+                "ExecStart=/usr/bin/lantern-server-manager serve -d /opt/lantern/data\\n",
+                encoding="utf-8",
+            )
+            (manager / "README.md").write_text(
+                "Lantern Server Manager\\nPaste this link into Lantern VPN app", encoding="utf-8"
+            )
+            patch_server_manager(root / "client", manager)
+            self.assertIn('Scheme: "nvpn"', (manager / "cmd" / "server.go").read_text(encoding="utf-8"))
+            self.assertIn("Paste this link into N-VPN app", (manager / "cmd" / "cmd_init.go").read_text(encoding="utf-8"))
+            singbox = (manager / "common" / "singbox.go").read_text(encoding="utf-8")
+            self.assertIn('SingBoxExe = "nvpn-box"', singbox)
+            self.assertIn("/etc/nvpn-box", singbox)
+            self.assertIn("nvpn-box.service", singbox)
+            service = (manager / "cloud" / "lantern-server-manager.service").read_text(encoding="utf-8")
+            self.assertIn("nvpn-server-manager", service)
+            self.assertIn("NO_FIREWALLD=1", service)
+
+    def test_manager_module_uses_local_lantern_box_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "go.mod").write_text(
+                "module github.com/getlantern/lantern-server-manager\\n"
+                "// replace github.com/getlantern/lantern-box => ../lantern-box\\n",
+                encoding="utf-8",
+            )
+            patch_server_manager_go_module(root)
+            self.assertIn(
+                "replace github.com/getlantern/lantern-box => ../lantern-box",
+                (root / "go.mod").read_text(encoding="utf-8"),
+            )
 
 if __name__ == "__main__":
     unittest.main()

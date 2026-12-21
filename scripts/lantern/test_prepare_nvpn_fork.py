@@ -365,6 +365,10 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
     def test_apple_bundle_ids_and_entitlements_do_not_use_lantern_team_or_domains(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            (root / "Makefile").write_text(
+                "SYSTEM_EXTENSION_DIR = org.getlantern.lantern.PacketTunnel.systemextension\\n",
+                encoding="utf-8",
+            )
             paths = [
                 "macos/Runner.xcodeproj/project.pbxproj",
                 "ios/Runner.xcodeproj/project.pbxproj",

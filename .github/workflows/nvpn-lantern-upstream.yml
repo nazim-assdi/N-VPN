@@ -88,8 +88,12 @@ jobs:
           channel: stable
           cache: true
           cache-key: flutter-3.50.1-nvpn-lantern
-      - name: Set up Android SDK
+      - name: Set up Android SDK command-line tools
         uses: android-actions/setup-android@v3
+        with:
+          # The upstream action defaults to the removed "tools" SDK package.
+          # Lantern's Makefile installs current SDK/NDK packages explicitly.
+          packages: ''
       - name: Apply the N-VPN identity and API-isolation overlay
         run: |
           python scripts/lantern/prepare_nvpn_fork.py
@@ -126,12 +130,7 @@ jobs:
         shell: bash
         run: |
           APK=build/app/outputs/flutter-apk/app-debug.apk
-          if command -v apkanalyzer >/dev/null 2>&1; then
-            apkanalyzer manifest application-id "$APK" | grep -qx 'com.ntech.nvpn'
-          else
-            echo "apkanalyzer unavailable; package ID will be verified from Gradle manifest output."
-            grep -R -q 'applicationId = androidIdentity.applicationId' android/app/build.gradle
-          fi
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.ntech.nvpn'"
       - name: Upload full N-VPN Android APK
         uses: actions/upload-artifact@v4
         with:

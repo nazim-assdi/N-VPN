@@ -1,0 +1,22 @@
+[Unit]
+Description=N-VPN private server control plane
+Wants=network-online.target
+After=network-online.target nvpn-box.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+Environment=NO_FIREWALLD=1
+UMask=0077
+ExecStart=/usr/local/bin/nvpn-server-manager -d /var/lib/nvpn-server --api-port 443 --vpn-port 51820 serve
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/nvpn-server /etc/nvpn-box /run
+
+[Install]
+WantedBy=multi-user.target

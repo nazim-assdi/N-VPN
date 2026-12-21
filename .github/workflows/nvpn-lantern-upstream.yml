@@ -187,7 +187,7 @@ jobs:
         run: |
           make pubget gen
           make install-linux-deps
-          make linux-release-ci
+          make linux-release-ci APP=nvpn INSTALLER_NAME=nvpn-installer CAPITALIZED_APP=N-VPN
           ls -lh nvpn-installer*.deb
       - name: Upload full N-VPN Linux packages
         uses: actions/upload-artifact@v4
@@ -241,7 +241,7 @@ jobs:
         run: |
           flutter pub get
           dart run build_runner build --delete-conflicting-outputs
-          make windows-release
+          make windows-release APP=nvpn INSTALLER_NAME=nvpn-installer CAPITALIZED_APP=N-VPN
       - name: Upload full N-VPN Windows application directory
         uses: actions/upload-artifact@v4
         with:

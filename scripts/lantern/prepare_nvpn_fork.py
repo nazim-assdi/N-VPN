@@ -469,7 +469,7 @@ def patch_apple_bundle_ids(lantern: Path) -> None:
         # Remove upstream team and universal-link entitlements. Xcode will
         # inject the developer's own signing team when a signed build is made.
         text = re.sub(
-            r"\\s*<key>com.apple.developer.team-identifier</key>\\s*<string>.*?</string>",
+            r"\s*<key>com.apple.developer.team-identifier</key>\\s*<string>.*?</string>",
             "", text, flags=re.DOTALL,
         )
         text = re.sub(

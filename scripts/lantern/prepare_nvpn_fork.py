@@ -321,8 +321,17 @@ def patch_apple_and_linux_deep_links(lantern: Path) -> None:
     replace_once(ios, "<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>lantern</string>",
                  "<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>nvpn</string>", "iOS URL scheme")
 
-    desktop = lantern / "linux" / "packaging" / "desktop" / "lantern.desktop"
+    desktop_dir = lantern / "linux" / "packaging" / "desktop"
+    # patch_native_installers renames lantern.desktop to nvpn.desktop before
+    # this pass; support both the original and already-rebranded path so the
+    # build order remains deterministic and idempotent.
+    desktop = desktop_dir / "nvpn.desktop"
+    if not desktop.is_file():
+        desktop = desktop_dir / "lantern.desktop"
+    if not desktop.is_file():
+        raise PrepareError(f"Linux desktop launcher is missing in {desktop_dir}")
     text = desktop.read_text(encoding="utf-8")
+    text = text.replace("Name=Lantern", "Name=N-VPN")
     text = text.replace("Exec=lantern %U", "Exec=nvpn %U")
     text = text.replace("Icon=lantern", "Icon=nvpn")
     text = text.replace("MimeType=x-scheme-handler/lantern;", "MimeType=x-scheme-handler/nvpn;")

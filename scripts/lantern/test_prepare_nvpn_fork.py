@@ -59,7 +59,15 @@ class OverlayTests(unittest.TestCase):
                 "https://update.getlantern.org/update/lantern\n"
                 "https://update.staging.iantem.io/update/lantern/appcast.xml?channel=beta\n"
                 "https://github.com/getlantern/lantern-server-manager\n"
-                "https://cloud.digitalocean.com/account/billing\n",
+                "https://cloud.digitalocean.com/account/billing\n"
+                "faq = '$lanternOfficial/faq'\n"
+                "privacyPolicy = '$lanternOfficial/privacy'\n"
+                "termsOfService = '$lanternOfficial/terms'\n"
+                "downloadAndroid = '$lanternOfficial/download?os=android'\n"
+                "downloadWindows = '$lanternOfficial/download?os=windows'\n"
+                "downloadIos = '$lanternOfficial/download?os=ios'\n"
+                "downloadMac = '$lanternOfficial/download?os=mac'\n"
+                "downloadLinux = '$lanternOfficial/download?os=linux'\n",
                 encoding="utf-8",
             )
             patch_app_urls(root)

@@ -404,6 +404,19 @@ def patch_nvpn_brand_assets(root: Path, lantern: Path) -> None:
     logo_widget.write_text(text, encoding="utf-8")
 
 def patch_native_installers(lantern: Path) -> None:
+    # Flutter's generated native executable is still named Lantern unless
+    # these CMake identities are changed as well as the installer metadata.
+    linux_cmake = lantern / "linux" / "CMakeLists.txt"
+    replace_once(linux_cmake, 'set(BINARY_NAME "lantern")', 'set(BINARY_NAME "nvpn")',
+                 "Linux app executable name")
+    replace_once(linux_cmake, 'set(APPLICATION_ID "org.getlantern.lantern")',
+                 'set(APPLICATION_ID "com.ntech.nvpn")', "Linux application ID")
+    windows_cmake = lantern / "windows" / "CMakeLists.txt"
+    replace_once(windows_cmake, 'project(lantern LANGUAGES CXX)',
+                 'project(nvpn LANGUAGES CXX)', "Windows CMake project identity")
+    replace_once(windows_cmake, 'set(BINARY_NAME "lantern")', 'set(BINARY_NAME "nvpn")',
+                 "Windows app executable name")
+
     makefile = lantern / "Makefile"
     replace_once(makefile, "LANTERND := lanternd", "LANTERND := nvpnd",
                  "native VPN daemon executable name")

@@ -7,9 +7,9 @@ if [[ "$(id -u)" -ne 0 ]]; then
   exit 1
 fi
 
-ROOT="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
-BOX_BIN="\${ROOT}/nvpn-box"
-MANAGER_BIN="\${ROOT}/nvpn-server-manager"
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+BOX_BIN="${ROOT}/nvpn-box"
+MANAGER_BIN="${ROOT}/nvpn-server-manager"
 UNIT_DIR="/etc/systemd/system"
 
 for file in "$BOX_BIN" "$MANAGER_BIN"; do

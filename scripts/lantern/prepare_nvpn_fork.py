@@ -99,8 +99,8 @@ def patch_app_urls(lantern: Path) -> None:
     pairs = [
         ("https://lantern.io/forums", REPOSITORY_URL + "/issues"),
         ("https://support.lantern.io", REPOSITORY_URL + "/issues"),
-        ("https://lantern.io", REPOSITORY_URL),
         ("https://github.com/getlantern/lantern", REPOSITORY_URL),
+        ("https://lantern.io", REPOSITORY_URL),
         ("https://t.me/lantern_official_bot", REPOSITORY_URL),
         ("https://unbounded.lantern.io", REPOSITORY_URL),
         ("https://s3.amazonaws.com/lantern.io/releases/production/latest",
@@ -134,6 +134,8 @@ def patch_android_identity(lantern: Path) -> None:
                  'sessionName                 : "NVpn"', "Android VPN session")
     replace_once(gradle, 'appAuthScheme: stealthMode ? "mobileapp" : "lantern"',
                  'appAuthScheme: stealthMode ? "mobileapp" : "nvpn"', "Android auth URI scheme")
+    replace_once(lantern / "pubspec.yaml", "description: Lantern",
+                 "description: N-VPN · N Tech", "Flutter package description")
 
     manifest = lantern / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
     text = manifest.read_text(encoding="utf-8")
@@ -171,11 +173,9 @@ def patch_desktop_branding(lantern: Path) -> None:
 
     rc = lantern / "windows" / "runner" / "Runner.rc"
     text = rc.read_text(encoding="utf-8")
-    text = text.replace('"org.getlantern"', '"N Tech"')
-    text = text.replace('"getlantern"', '"N Tech"')
+    text = text.replace("org.getlantern", "N Tech")
+    text = text.replace("getlantern", "N Tech")
     text = text.replace('"lantern"', '"N-VPN"')
-    text = text.replace('"Copyright (C) 2025 N Tech. All rights reserved."',
-                        '"Copyright (C) 2026 N Tech. Upstream notices are retained in the source."')
     rc.write_text(text, encoding="utf-8")
 
     deb = lantern / "linux" / "packaging" / "deb" / "make_config.yaml"

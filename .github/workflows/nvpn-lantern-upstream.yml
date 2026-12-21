@@ -209,6 +209,14 @@ jobs:
           flutter --version
           java -version
           make android-abi-config
+      - name: Install pinned Android SDK, NDK and gomobile dependencies
+        working-directory: third_party/lantern
+        env:
+          ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
+        run: |
+          make install-android-sdk
+          make install-android-deps
+
       - name: Build optimized N-VPN Lite ARM64 release APK
         working-directory: third_party/lantern
         env:
@@ -216,9 +224,9 @@ jobs:
           CGO_ENABLED: "1"
           APP: nvpn
           INSTALLER_NAME: nvpn-lite-installer
-          CAPITALIZED_APP: N-VPN Lite
+          CAPITALIZED_APP: N-VPN
         run: |
-          make android-release APP=nvpn INSTALLER_NAME=nvpn-lite-installer 'CAPITALIZED_APP=N-VPN Lite'
+          make android-release APP=nvpn INSTALLER_NAME=nvpn-lite-installer CAPITALIZED_APP=N-VPN
           test -s nvpn-lite-installer.apk
       - name: Verify N-VPN Lite APK package and native ABI
         working-directory: third_party/lantern
@@ -288,11 +296,11 @@ jobs:
         env:
           APP: nvpn
           INSTALLER_NAME: nvpn-lite-installer
-          CAPITALIZED_APP: N-VPN Lite
+          CAPITALIZED_APP: N-VPN
         run: |
           make pubget gen
           make install-linux-deps
-          make linux-release-ci APP=nvpn INSTALLER_NAME=nvpn-lite-installer 'CAPITALIZED_APP=N-VPN Lite'
+          make linux-release-ci APP=nvpn INSTALLER_NAME=nvpn-lite-installer CAPITALIZED_APP=N-VPN
           ls -lh nvpn-lite-installer*.deb
       - name: Upload full N-VPN Linux packages
         uses: actions/upload-artifact@v4
@@ -390,13 +398,13 @@ jobs:
         env:
           APP: nvpn
           INSTALLER_NAME: nvpn-lite-installer
-          CAPITALIZED_APP: N-VPN Lite
+          CAPITALIZED_APP: N-VPN
         run: |
           flutter pub get
           if ($LASTEXITCODE -ne 0) { throw 'Flutter package resolution failed' }
           dart run build_runner build --delete-conflicting-outputs
           if ($LASTEXITCODE -ne 0) { throw 'Flutter code generation failed' }
-          make windows-release APP=nvpn INSTALLER_NAME=nvpn-lite-installer 'CAPITALIZED_APP=N-VPN Lite'
+          make windows-release APP=nvpn INSTALLER_NAME=nvpn-lite-installer CAPITALIZED_APP=N-VPN
           if ($LASTEXITCODE -ne 0) { throw 'N-VPN native Windows build failed' }
           if (-not (Test-Path 'build/windows/x64/runner/Release/nvpn.exe')) {
             throw 'N-VPN Windows executable was not produced'

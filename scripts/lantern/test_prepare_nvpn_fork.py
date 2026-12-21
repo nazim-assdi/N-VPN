@@ -9,6 +9,7 @@ from prepare_nvpn_fork import (
     patch_desktop_branding,
     patch_go_module,
     patch_native_installers,
+    patch_nvpn_brand_assets,
     patch_radiance_daemon,
     patch_radiance_endpoints,
     patch_server_manager,
@@ -175,6 +176,43 @@ class OverlayTests(unittest.TestCase):
             self.assertIn("Name=N-VPN", (desktop / "lantern.desktop").read_text(encoding="utf-8"))
 
 
+    def test_nvpn_brand_assets_are_vector_and_app_logo_paths_are_rewritten(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "src-tauri" / "icons").mkdir(parents=True)
+            (root / "src-tauri" / "icons" / "nvpn.svg").write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">'
+                '<rect width="100" height="100" fill="#0B1220"/>'
+                '<path d="M50 8 L82 25 L50 90 L18 25 Z" fill="#10B981"/></svg>',
+                encoding="utf-8",
+            )
+            lantern = root / "third_party" / "lantern"
+            images = lantern / "assets" / "images"
+            images.mkdir(parents=True)
+            common = lantern / "lib" / "core" / "common"
+            common.mkdir(parents=True)
+            widgets = lantern / "lib" / "core" / "widgets"
+            widgets.mkdir(parents=True)
+            (common / "app_image_paths.dart").write_text(
+                "static const lanternLogo = 'assets/images/lantern_logo.svg';\\n"
+                "static const lanternLogoRounded = 'assets/images/lantern_logo_round.svg';\\n"
+                "static const lanternPro = 'assets/images/lantern_pro.svg';\\n"
+                "static const appIcon = 'assets/images/lantern_app_icon.png';\\n"
+                "static const appIconSVG = 'assets/images/app_icon.svg';\\n",
+                encoding="utf-8",
+            )
+            (widgets / "lantern_logo.dart").write_text(
+                "final aspectRatio = 105.64 / 20;", encoding="utf-8"
+            )
+            patch_nvpn_brand_assets(root, lantern)
+            self.assertTrue((images / "nvpn_mark.svg").is_file())
+            self.assertTrue((images / "nvpn_wordmark.svg").is_file())
+            self.assertIn("N-VPN", (images / "nvpn_wordmark.svg").read_text(encoding="utf-8"))
+            paths = (common / "app_image_paths.dart").read_text(encoding="utf-8")
+            self.assertIn("assets/images/nvpn_wordmark.svg", paths)
+            self.assertIn("assets/images/nvpn_mark.svg", paths)
+            self.assertIn("360.0 / 96.0", (widgets / "lantern_logo.dart").read_text(encoding="utf-8"))
+
     def test_radiance_daemon_uses_distinct_nvpn_service_identities(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -235,13 +273,24 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
 [Icons]
 ''', encoding="utf-8")
             deb_dir = root / "linux" / "packaging" / "deb"
-            deb_dir.mkdir(parents=True)
+            scripts = deb_dir / "scripts"
+            scripts.mkdir(parents=True)
             (deb_dir / "make_config.yaml").write_text(
                 "display_name: Lantern\npackage_name: Lantern\n"
                 "maintainer:\n  name: teamlantern\n  email: admin@getlantern.org\n"
-                "keywords:\n  - Lantern\ngeneric_name: Lantern\n"
-                "systemctl enable --now lanternd.service\n",
+                "keywords:\n  - Lantern\ngeneric_name: Lantern\n",
                 encoding="utf-8",
+            )
+            (scripts / "postinst").write_text(
+                'warn "lantern postinst: install daemon"\\n'
+                '/usr/lib/lantern/lanternd install --log-level=info\\n',
+                encoding="utf-8",
+            )
+            (scripts / "prerm").write_text(
+                '/usr/lib/lantern/lanternd uninstall\\n', encoding="utf-8"
+            )
+            (scripts / "postrm").write_text(
+                'systemctl reset-failed lanternd.service\\n', encoding="utf-8"
             )
             packaging = root / "linux" / "packaging"
             (packaging / "nfpm.yaml").write_text(
@@ -274,11 +323,17 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             self.assertIn("Exec=nvpn %U", (desktop_dir / "nvpn.desktop").read_text(encoding="utf-8"))
             deb_content = (deb_dir / "make_config.yaml").read_text(encoding="utf-8")
             self.assertIn("package_name: N-VPN", deb_content)
-            self.assertIn("nvpnd.service", deb_content)
+            postinst = (scripts / "postinst").read_text(encoding="utf-8")
+            prerm = (scripts / "prerm").read_text(encoding="utf-8")
+            postrm = (scripts / "postrm").read_text(encoding="utf-8")
+            self.assertIn("/usr/lib/nvpn/nvpnd install", postinst)
+            self.assertIn("/usr/lib/nvpn/nvpnd uninstall", prerm)
+            self.assertIn("nvpnd.service", postrm)
             nfpm_content = (packaging / "nfpm.yaml").read_text(encoding="utf-8")
             self.assertIn("name: nvpn", nfpm_content)
             self.assertIn("/usr/bin/nvpn", nfpm_content)
-            self.assertIn("nvpnd.service", nfpm_content)
+            self.assertIn("assets/images/nvpn_mark.svg", nfpm_content)
+            self.assertIn("/usr/share/icons/hicolor/scalable/apps/nvpn.svg", nfpm_content)
 
     def test_apple_bundle_ids_and_entitlements_do_not_use_lantern_team_or_domains(self):
         with tempfile.TemporaryDirectory() as tmp:

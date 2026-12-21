@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LANTERN_COMMIT = "00623a7997d0b22aa2a34fb5a8951523eac143c9"
-RADIANCE_COMMIT = "2a209d34da3605ae09ba5b3f221bf005ee08fb99"
+RADIANCE_COMMIT = "de2b85ca383875771fb9ece0396f9af6ac6ecc66"
 REPOSITORY_URL = "https://github.com/nazim-assdi/N-VPN"
 API_PLACEHOLDER = "https://api.nvpn.invalid"
 

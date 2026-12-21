@@ -191,8 +191,8 @@ class OverlayTests(unittest.TestCase):
     def test_nvpn_brand_assets_are_vector_and_app_logo_paths_are_rewritten(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / "src-tauri" / "icons").mkdir(parents=True)
-            (root / "src-tauri" / "icons" / "nvpn.svg").write_text(
+            (root / "assets").mkdir(parents=True)
+            (root / "assets" / "nvpn.svg").write_text(
                 '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">'
                 '<rect width="100" height="100" fill="#0B1220"/>'
                 '<path d="M50 8 L82 25 L50 90 L18 25 Z" fill="#10B981"/></svg>',

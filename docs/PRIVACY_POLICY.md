@@ -1,29 +1,27 @@
 # N-VPN Privacy Notice
 
-**Status: initial development build.** This notice describes the current N-VPN source and the planned single-hop gateway flow. N-VPN does not yet operate a public VPN server fleet or central account service.
+**Development status:** N-VPN is an independent N Tech rebrand of the pinned Lantern native client. This notice describes the current source/build configuration, not a claim that a public N-VPN VPN service is already operating.
 
-## Current development build
+## Client source and network services
 
-The N-VPN Lantern/Radiance build overlay disables Lantern's production account, configuration, subscription and telemetry API hosts by replacing them with the reserved `.invalid` domain. It does not use Lantern's servers, account service, private API credentials or subscription service.
+The N-VPN app is built from the pinned Lantern Flutter client and its Radiance native networking runtime. The product overlay redirects the upstream account, configuration, Pro/subscription and telemetry API constants to reserved `.invalid` hosts. It does not use Lantern's production account credentials, subscription service, signing certificates or update infrastructure.
 
-The app's native networking engine creates device keys locally. The private key is designed to remain on the device. The existing N-VPN WireGuard enrollment flow sends only the device public key to the gateway operator; the operator returns a one-time profile containing assigned tunnel addresses and a preshared key. Treat that profile as a secret.
+N-VPN has not yet deployed its own public account service, global server registry, subscription service or public VPN fleet. Therefore, this development build must not be described as a production global VPN service.
 
-## When N-VPN gateways are deployed
+## VPN traffic and server operators
 
-A selected VPN gateway necessarily processes network packets and connection metadata to route traffic. The hosting provider may also process infrastructure and network metadata under its own terms and policies. DNS queries sent to the gateway's resolver are visible to that resolver.
+When you connect through a VPN server, that server and its hosting provider necessarily process network traffic and connection metadata needed to deliver the connection. DNS requests sent to a resolver may be visible to that resolver. A self-hosted N-VPN server is controlled by the person or organization operating the VPS, not by N Tech unless N Tech explicitly operates that server.
 
-The first N-VPN gateway design uses WireGuard, a private DNS resolver and server-side peer management. It is not an independently audited no-logs service. Do not interpret RAM-backed runtime files or firewall rules as proof that an operator or infrastructure provider cannot observe traffic metadata.
+Do not assume that a server is zero-log, RAM-only, independently audited, censorship-proof or post-quantum secure unless those claims are separately implemented and verified.
 
-## Data and control
+## Local device and credentials
 
-- Device private keys should remain on the device.
-- The gateway operator receives the device public key to create a peer.
-- A one-time enrollment profile contains secret tunnel configuration and must not be posted publicly.
-- The current development build has no N-VPN central login/account or telemetry service.
-- Future server registry, diagnostics, crash reports, billing and account features must be documented here before being enabled.
+Keep private tunnel keys, invite links, administrator tokens and server configuration private. A server invite or profile may contain credentials that allow a device to connect. Do not post these values in public issues, repositories or chat rooms.
 
-## Contact and changes
+The app's actual permissions and operating-system VPN indicators should be reviewed on the device before enabling a connection. The privacy characteristics of a connection also depend on the selected server, its resolver and the hosting provider.
 
-For source-code questions or privacy-policy changes, use the public project repository:
+## Changes and contact
 
-https://github.com/nazim-assdi/N-VPN
+The privacy notice will be updated before N-VPN enables its own account, diagnostics, crash reporting, billing, analytics or public server-registry services.
+
+Source and policy updates: https://github.com/nazim-assdi/N-VPN

@@ -379,7 +379,7 @@ def patch_radiance_daemon(radiance: Path) -> None:
             main.write_text(text, encoding="utf-8")
 
 def patch_nvpn_brand_assets(root: Path, lantern: Path) -> None:
-    source = root / "src-tauri" / "icons" / "nvpn.svg"
+    source = root / "assets" / "nvpn.svg"
     if not source.is_file():
         raise PrepareError(f"N-VPN source mark is missing: {source}")
     assets = lantern / "assets" / "images"

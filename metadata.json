@@ -1,6 +1,0 @@
-{
-  "name": "Veyl VPN",
-  "description": "VPN control-panel prototype with browser-generated X25519 key material and a documented enterprise security deployment roadmap. Requires real VPN servers and a native tunnel backend before use.",
-  "requestFramePermissions": [],
-  "majorCapabilities": []
-}

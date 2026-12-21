@@ -1,127 +1,56 @@
-# N-VPN: first real gateway setup
+# Set up an N-VPN private server
 
-This guide takes N-VPN from a source build to one real, single-hop WireGuard gateway. It uses the Hetzner Cloud provisioner already included in this repository.
+This guide describes the private-server flow that matches the Lantern-derived N-VPN native client. It replaces the former WireGuard/Hetzner gateway instructions, which are no longer part of this project.
 
-> **Important:** the repository does not contain live VPN servers. The six entries in `infra/hetzner/locations.json` are provider data-centre choices, not active N-VPN endpoints. A real gateway exists only after a VPS is created and the checks below pass. Provisioning creates a billable server.
+## 1. Build the server package
 
-## What this first release supports
+1. Open the N-VPN GitHub repository.
+2. Select **Actions → N-VPN Lantern/Radiance native client**.
+3. Run the workflow from the `main` branch.
+4. Wait for the **Build N-VPN private server** job to succeed.
+5. Download the `nvpn-private-server-linux` artifact and copy it to a Linux VPS you control.
 
-- Native WireGuard tunnel on the Windows, Linux and Android clients.
-- One real gateway in one provider location (start with Singapore for Asia-Pacific).
-- Local device key generation; only the public key is sent to the operator.
-- Server-side address allocation, one-time WireGuard PSK, and a device-bound JSON enrollment profile.
-- IPv4 and IPv6 full-tunnel routes, private Unbound DNS, NAT, and a host-input firewall that only exposes DNS to VPN clients.
-- Client kill-switch support through the operating system settings / service integration described in the app.
+The workflow builds software only. It does not provision a server or incur cloud charges.
 
-This first gateway is **single-hop**. Do not enable or advertise multi-hop, AmneziaWG/obfuscation, a RAM-only disk, zero-log guarantees, or post-quantum tunnel security on the basis of this deployment. Those require separate deployed and independently checked services.
+## 2. Prepare your VPS
 
-## 1. Prepare the cloud account and SSH key
+Use a supported Linux distribution with systemd, root/sudo access and TUN support. Confirm that the provider enables `/dev/net/tun`.
 
-Create a Hetzner Cloud project with billing enabled. Create a project API token with permission to manage servers, firewalls and SSH keys.
+Configure the provider firewall to allow:
 
-On Windows PowerShell, generate a dedicated Ed25519 administrator key:
+- TCP 80 for ACME HTTP-01 certificate validation.
+- TCP 443 for the server manager's HTTPS API.
+- TCP and UDP 51820 for the default data-plane listener.
 
-```powershell
-ssh-keygen -t ed25519 -f "$env:USERPROFILE\.ssh\nvpn_admin" -C "nvpn-admin"
-Get-Content "$env:USERPROFILE\.ssh\nvpn_admin.pub"
+Restrict SSH to your administrator IP/CIDR. The installer intentionally does not change your provider firewall or flush the host firewall.
+
+## 3. Install and start
+
+Extract the artifact, enter its directory and run:
+
+```sh
+sudo ./install-private-server.sh
+sudo systemctl status nvpn-server-manager nvpn-box
 ```
 
-Get the public IPv4 address from which you will administer the server:
+On first startup, the manager creates server state, starts the data plane and writes a one-time administrator token and invite link to the system journal.
 
-```powershell
-$adminCidr = (Invoke-RestMethod https://api.ipify.org).Trim() + "/32"
-$adminCidr
+Retrieve the credentials over a trusted SSH session:
+
+```sh
+sudo journalctl -u nvpn-server-manager.service -n 80 --no-pager
 ```
 
-Use a stable IP if possible. If it changes, update the cloud firewall / allowlist before trying SSH again. Do not allow SSH from `0.0.0.0/0`.
+Keep both values secret. Do not post them publicly.
 
-## 2. Add GitHub Actions secrets
+## 4. Add the server in N-VPN
 
-In the GitHub repository, open **Settings → Secrets and variables → Actions**.
+Install the N-VPN Android or desktop build from the corresponding successful GitHub Actions run. Open the private invite link beginning with `nvpn://private-server` on that device. The native N-VPN client should receive the invitation and import the private-server profile.
 
-Create these **repository secrets**:
+## 5. Verify before sharing
 
-- `HCLOUD_TOKEN`: your Hetzner project API token.
-- `NVPN_SSH_PUBLIC_KEY`: the complete contents of `nvpn_admin.pub` (public key only).
+Confirm both systemd services are healthy, the HTTPS certificate is valid, the VPS provider firewall is correct, and a client device can connect and pass traffic. Test disconnect/reconnect and verify that DNS behaves as expected on the client.
 
-Create this **repository variable**:
+## Important boundaries
 
-- `NVPN_SSH_ALLOWED_CIDRS`: a JSON array containing your admin CIDR, e.g. `["198.51.100.25/32"]`. Replace the example with the real value printed by PowerShell.
-
-Never put the API token or SSH private key in the repository, issue tracker, app, or chat.
-
-## 3. Create the first gateway
-
-Open **Actions → Provision N-VPN Hetzner locations → Run workflow**.
-
-Choose:
-- Location: `sin` (Singapore).
-- Server type: `auto`.
-- Confirm provisioning: type exactly `CREATE`.
-
-This creates one billable VPS. Do not choose `all` for the first deployment: that can create six separate billable servers.
-
-When the workflow succeeds, download the `nvpn-location-registry` artifact. The entry will initially be marked `provisioned-bootstrap-pending`; a public IP returned by the provider is not proof that the VPN is ready.
-
-## 4. Verify the gateway
-
-Use the public IPv4 address from the artifact:
-
-```powershell
-ssh -i "$env:USERPROFILE\.ssh\nvpn_admin" root@YOUR_GATEWAY_IPV4
-```
-
-Cloud-init may still be running after the VPS first becomes reachable. Wait until it completes, then run:
-
-```bash
-sudo nvpn-verify-gateway
-```
-
-The command must finish successfully. It verifies the gateway firewall, WireGuard service, DNS resolver, IPv4/IPv6 default routes and public egress. If IPv6 routing or egress is unavailable, bootstrap deliberately refuses to mark the node ready.
-
-## 5. Build / install the N-VPN client
-
-Use the latest successful **N-VPN cross-platform packages** GitHub Actions run for this commit:
-- Windows: `nvpn-windows-x64` (NSIS installer).
-- Linux: `nvpn-linux-x64` (AppImage and DEB).
-- Android: `nvpn-android-debug` (debug APK; not a Play Store release).
-
-Install and open the app. In **Settings → Device identity**, generate a device key. Copy the **public key** only. The private key is generated and stored locally by the client.
-
-For Android, grant the VPN permission and enable **Always-on VPN** and **Block connections without VPN** in Android VPN settings before relying on lockdown.
-
-## 6. Enroll the device and import its profile
-
-From a trusted SSH session on the gateway, run:
-
-```bash
-sudo nvpn-enroll-client 'PASTE_DEVICE_PUBLIC_KEY' 'Nazim PC'
-```
-
-The command prints a JSON enrollment profile containing the device public key, assigned IPv4/IPv6 addresses, DNS, server public key and a one-time preshared key. Treat the JSON as a secret. Do not save it to a public repository, issue, ticket, or ordinary log.
-
-Copy the JSON privately, return to N-VPN **Settings → VPN location & profile**, paste it into the enrollment box and choose **Import & validate profile**. The app checks that the profile belongs to the locally generated device key.
-
-Return to the tunnel screen and connect.
-
-## 7. Verify actual client traffic
-
-After connecting:
-- Check that the tunnel state says Connected.
-- Open `https://api.ipify.org` and `https://api64.ipify.org` from the client. They should show the gateway's egress addresses, not the local ISP's.
-- Test DNS resolution while connected.
-- Test a tunnel interruption and confirm that the OS kill switch / Android lockdown prevents ordinary traffic from escaping outside the VPN.
-- From the gateway, run `sudo nvpn-verify-gateway 'DEVICE_PUBLIC_KEY'` to confirm a recent WireGuard handshake.
-
-A successful server-side check alone does not prove the client is working. Keep the gateway private until client traffic and fail-closed behavior have been tested from more than one network.
-
-## 8. Operations and removal
-
-- Add one gateway at a time. Confirm capacity, cost, support and traffic limits with the provider.
-- Enroll each device with its own WireGuard key. Never reuse one device's private key on another device.
-- For a lost device, remove the peer from the gateway and revoke its access before issuing a replacement profile.
-- To stop cloud charges, remove the VPS and its related resources in the Hetzner Cloud console. Deleting the GitHub workflow artifact does not delete the VPS.
-
-## Current deployment boundary
-
-The client builds and source-level tests can pass while no production gateway exists. The public registry/control plane is not yet deployed, so the app does not automatically discover or self-enroll into a fleet of countries. This initial private deployment uses a trusted operator to issue a profile. The Go two-hop/Rosenpass node API is a separate Entry/Exit deployment path and is not enabled by this single-hop Hetzner seed gateway.
+This setup creates one operator-managed private server. It does not create a public country list or a global N-VPN fleet. Each VPS has its own provider costs, jurisdiction, security responsibilities and traffic policy. Do not advertise it as a zero-log or independently audited service without evidence.

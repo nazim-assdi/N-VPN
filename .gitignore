@@ -1,8 +1,33 @@
-node_modules/
-build/
-dist/
+# Generated dependencies and build output
+**/node_modules/
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/build/
+**/Pods/
+**/DerivedData/
+**/Carthage/
+**/target/
 coverage/
+dist/
 .DS_Store
 *.log
-.env*
+.env
+.env.*
 !.env.example
+
+# Local platform/build caches
+.gradle/
+.swiftpm/
+*.dSYM/
+*.xcarchive/
+
+# Locally produced release packages
+*.apk
+*.aab
+*.exe
+*.msi
+*.dmg
+*.deb
+*.AppImage
+*.zip

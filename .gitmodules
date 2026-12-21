@@ -1,3 +1,6 @@
 [submodule "third_party/lantern"]
 	path = third_party/lantern
 	url = https://github.com/getlantern/lantern.git
+[submodule "third_party/radiance"]
+	path = third_party/radiance
+	url = https://github.com/getlantern/radiance.git

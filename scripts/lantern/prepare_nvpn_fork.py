@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -257,6 +258,8 @@ def patch_server_manager(lantern: Path, manager: Path) -> None:
     text = text.replace("Documentation=https://github.com/getlantern/lantern-server-manager", f"Documentation={REPOSITORY_URL}/blob/main/docs/PRIVATE_SERVER_MANAGER.md")
     text = text.replace("/usr/bin/lantern-server-manager serve -d /opt/lantern/data",
                         "/usr/local/bin/nvpn-server-manager -d /var/lib/nvpn-server --api-port 443 --vpn-port 51820 serve")
+    if "Environment=NO_FIREWALLD=1" not in text:
+        text = text.replace("[Service]\n", "[Service]\nEnvironment=NO_FIREWALLD=1\n", 1)
     service.write_text(text, encoding="utf-8")
 
     # Keep the full module namespace for source compatibility, but remove
@@ -490,6 +493,12 @@ def prepare(root: Path, check_only: bool = False) -> None:
             "WINDOWS_GUID=88B40E83-1211-4D29-93A5-43AA8603F42A\n",
             encoding="utf-8",
         )
+
+    # lantern-box is declared GPL-3.0 by its GitHub repository metadata,
+    # but that pinned tree omits a license file. Carry the unmodified canonical
+    # GPL text from the same upstream Lantern project into the build workspace.
+    if not (lantern_box / "LICENSE").is_file():
+        shutil.copyfile(lantern / "LICENSE", lantern_box / "LICENSE")
 
     # Preserve upstream license/copyright files exactly; branding is applied
     # only to product-facing metadata and service endpoints.

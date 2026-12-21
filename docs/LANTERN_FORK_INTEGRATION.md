@@ -1,54 +1,75 @@
-# N-VPN Lantern-compatible edition
+# N-VPN Lantern-compatible native client
 
-N-VPN is incorporating the upstream **Lantern v11.0.1** open-source client and its Radiance networking engine as a pinned source dependency.
+N-VPN includes a pinned, GPL-3.0-based native client source tree from Lantern v11.0.1 and its matching networking/server components. A build-time overlay gives the product its own N-VPN identity, app identifiers, URI scheme, service names, package names and original icon assets.
 
-## Upstream source
+## Pinned upstream source
 
-- Project: https://github.com/getlantern/lantern
-- Pinned release: `v11.0.1`
-- Pinned commit: `00623a7997d0b22aa2a34fb5a8951523eac143c9`
-- Networking backend: https://github.com/getlantern/radiance
-- Radiance version required by this release: `v0.0.0-20261204115831-de2b85ca3838`
-- Radiance commit pinned in `third_party/radiance`: `de2b85ca383875771fb9ece0396f9af6ac6ecc66`
-- Upstream license: GNU GPL-3.0
-- Upstream Radiance license: GNU GPL-3.0
+| Component | Source | Pinned revision | License |
+|---|---|---|---|
+| Flutter client | [getlantern/lantern](https://github.com/getlantern/lantern) | v11.0.1 — `00623a7997d0b22aa2a34fb5a8951523eac143c9` | GPL-3.0 |
+| Native tunnel/runtime | [getlantern/radiance](https://github.com/getlantern/radiance) | `de2b85ca383875771fb9ece0396f9af6ac6ecc66` | GPL-3.0 |
+| Private server manager | [getlantern/lantern-server-manager](https://github.com/getlantern/lantern-server-manager) | `6910e75ce3e76d1fc848c4b97ea07fe1a5f305e5` | GPL-3.0 |
+| sing-box data plane | [getlantern/lantern-box](https://github.com/getlantern/lantern-box) | `821e13aad98104157686af4cfd8a0b45cfbd9f1d` | GPL-3.0 |
 
-The complete upstream source is mounted as the Git submodules `third_party/lantern` and `third_party/radiance`. Their commits are pinned together so the Go modules match the selected Lantern release. Initialize them with:
+All four components are Git submodules under `third_party/`. Initialize them with:
 
 ```sh
 git submodule update --init --recursive
 ```
 
-The upstream project is large and has a separate Flutter/Go native build. It is intentionally not copied into N-VPN's small Tauri project tree as thousands of unrelated files.
+The Radiance revision matches the dependency required by the pinned Lantern release. The private-server manager uses the pinned local lantern-box module, rather than resolving an unpinned replacement.
 
-## Why the full source is being reused
+## Included client capabilities
 
-The upstream client already implements the following systems:
+The pinned upstream client provides the native foundations for:
 
-- Native TUN-based routing with sing-box and Radiance.
-- WireGuard, Shadowsocks, Hysteria2, VLESS, AnyTLS, AmneziaWG and other transports supported by its integrated engine.
-- Adaptive server probing and route/transport selection.
-- Smart Routing and Full Tunnel.
-- Application and website split tunneling, with include/exclude policies.
-- User/private server onboarding and server selection.
-- Personal proxy sharing and Action Mode.
-- Usage statistics and DNS-based ad blocking.
-- Native Android, iOS, Windows, macOS and Linux integrations.
+- Full tunnel and Smart Routing.
+- App and website split tunneling.
+- Native TUN-based routing, server probing and transport selection.
+- The upstream sing-box/Radiance transport stack, including WireGuard, Shadowsocks, Hysteria2, VLESS, AnyTLS and AmneziaWG support where configured by the selected runtime/profile.
+- Private server onboarding, invite links and QR import.
+- Usage information, DNS filtering and the upstream Action Mode/sharing flows.
+- Native Flutter integrations for Android, Windows, Linux, macOS and iOS.
 
-The N-VPN product still needs its own compatible service/control-plane, verified server registry, provisioning, account policies and secure enrollment. The upstream's private production endpoints, account services, Pro subscriptions, certificates, telemetry keys and signing secrets are **not** copied or reused. N-VPN must use its own infrastructure and user data.
+These are upstream client capabilities; they are not a claim that N-VPN already operates Lantern's production infrastructure or a public global server fleet.
 
-## GPL-3.0 compliance
+## N-VPN identity and service isolation
 
-The upstream client and Radiance are GPL-3.0. Any distributed N-VPN build that is based on or incorporates those covered works must comply with GPL-3.0, retain upstream copyright and license notices, mark our modifications and provide the corresponding source and build instructions to recipients. The app must provide an accessible legal-notices screen linking to the full license.
+`scripts/lantern/prepare_nvpn_fork.py` applies the product overlay to the pinned source checkout during CI. The changes include:
 
-Do not remove upstream copyright or license text. Do not ship the Lantern name, logo, app icon, update endpoints, account APIs or private service credentials as N-VPN branding/services. N-VPN branding assets must be original.
+- Android application ID `com.ntech.nvpn` and the `nvpn` app scheme.
+- Windows `nvpn.exe`, a separate `NVpnSvc` service identity, N-VPN install/data paths and a registered `nvpn://` invite handler.
+- Linux `nvpn` app/package identity, `nvpnd` daemon and N-VPN desktop URI handler.
+- Apple bundle/group identifiers with Lantern-specific signing team and associated-domain entitlements removed; builds still need the developer's own Apple signing setup.
+- N-VPN app, tray and platform icon assets generated from the original N-VPN vector mark.
+- N-VPN invite URLs in the form `nvpn://private-server?... `.
 
-## Build requirements
+The upstream account/configuration/Pro/telemetry service URLs are redirected to reserved `.invalid` hosts. N-VPN does not reuse Lantern account endpoints, subscription credentials, production keys, certificates or update service.
 
-The upstream developer guide pins Flutter 3.50.1, declares the required Go toolchain in `third_party/lantern/go.mod`, and pins gomobile/gobind in its Makefile. The build workflow reads the Go version from that module file rather than choosing a newer one. The user's 8 GB Windows PC is not a good choice for building every platform locally; use GitHub Actions as the build host.
+The old Tauri/WireGuard client remains a separate application path in this repository. The Lantern-derived Flutter native client is being built as a separate N-VPN-branded client; its screens have not yet been merged into the old Tauri UI.
 
-See `third_party/lantern/README-dev.md` after initializing the submodule for exact platform build steps.
+## Build and validation
 
-## Current integration status
+Run the **N-VPN Lantern/Radiance native client** workflow in GitHub Actions. The workflow:
 
-This commit pins the complete upstream source tree and records the license boundary. It does **not** claim that N-VPN already has Lantern's production server network or that every upstream feature is connected to N-VPN's own backend. The next integration stage is an N-VPN server adapter for Radiance, followed by platform builds and real-tunnel tests.
+1. Checks out all four pinned source revisions.
+2. Applies the identity/service/API isolation overlay to the actual source tree.
+3. Runs regression tests for registry paths, Inno template braces and quoting, Windows service names/paths, Linux package/service identities, Apple identifiers/entitlements, the private-server scheme and N-VPN URL isolation.
+4. Renders the final Windows Inno Setup script and checks that all template placeholders are expanded.
+5. Builds the private server binaries, Android APK, Linux DEB and Windows native client/installer.
+
+A successful overlay gate proves the source preparation and template tests passed; it does not itself prove that each native platform build or a live VPN tunnel has passed. Check each platform job and install/test its artifact separately.
+
+## Private server versus public locations
+
+The private-server manager is for a Linux VPS that the user owns or administers. Its package contains `nvpn-server-manager`, `nvpn-box`, systemd units and an installation script. A server generates an N-VPN invite/QR code that opens in the Lantern-derived N-VPN client.
+
+This is not a public N-VPN country directory. N-VPN still needs its own deployed public server fleet, registry/control-plane, account policy, provisioning and production connection-config service before it can show trusted global locations by default.
+
+The legacy WireGuard-only client and this private-server profile are distinct connection paths. The private-server manager's default generated profile is a sing-box/Shadowsocks profile, so it must be imported by the Lantern-derived client engine rather than the old WireGuard-only client.
+
+## GPL-3.0 obligations
+
+The upstream components listed above are GPL-3.0. Distributed builds based on those works must retain upstream copyright and license notices, identify modifications and provide the corresponding source and build instructions as required by GPL-3.0. The source workflow preserves the license files; the lantern-box pinned tree omits a standalone license file, so the build workspace carries an unmodified GPL-3.0 text from the Lantern upstream checkout alongside its upstream source.
+
+Do not remove upstream notices, rebrand the upstream source history, or represent the N-VPN build as Lantern's official app. N-VPN artwork and service credentials must remain its own.

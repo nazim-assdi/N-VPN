@@ -4,3 +4,9 @@
 [submodule "third_party/radiance"]
 	path = third_party/radiance
 	url = https://github.com/getlantern/radiance.git
+[submodule "third_party/lantern-server-manager"]
+	path = third_party/lantern-server-manager
+	url = https://github.com/getlantern/lantern-server-manager.git
+[submodule "third_party/lantern-box"]
+	path = third_party/lantern-box
+	url = https://github.com/getlantern/lantern-box.git

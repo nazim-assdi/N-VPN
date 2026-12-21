@@ -295,10 +295,14 @@ def patch_apple_and_linux_deep_links(lantern: Path) -> None:
                  "macOS update feed")
 
     ios = lantern / "ios" / "Runner" / "Info.plist"
-    replace_once(ios, "<string>Lantern</string>", "<string>N-VPN</string>", "iOS display name")
-    replace_once(ios, "<string>lantern</string>", "<string>nvpn</string>", "iOS bundle name or URL scheme")
+    replace_once(ios, "<key>CFBundleDisplayName</key>\n\t<string>Lantern</string>",
+                 "<key>CFBundleDisplayName</key>\n\t<string>N-VPN</string>", "iOS display name")
+    replace_once(ios, "<key>CFBundleName</key>\n\t<string>lantern</string>",
+                 "<key>CFBundleName</key>\n\t<string>nvpn</string>", "iOS bundle name")
     replace_once(ios, "<string>org.getlantern.lantern</string>",
                  "<string>com.ntech.nvpn</string>", "iOS URL scheme name")
+    replace_once(ios, "<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>lantern</string>",
+                 "<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>nvpn</string>", "iOS URL scheme")
 
     desktop = lantern / "linux" / "packaging" / "desktop" / "lantern.desktop"
     text = desktop.read_text(encoding="utf-8")

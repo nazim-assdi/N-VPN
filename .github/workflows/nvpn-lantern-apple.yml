@@ -2,15 +2,6 @@ name: N-VPN Lite Apple clients
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".gitmodules"
-      - "third_party/lantern"
-      - "third_party/radiance"
-      - "scripts/lantern/**"
-      - ".github/workflows/nvpn-lantern-apple.yml"
-
 permissions:
   contents: read
 

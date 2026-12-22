@@ -72,7 +72,7 @@ jobs:
           make install-gomobile
           make macos CAPITALIZED_APP=N-VPN
           make pubget gen
-          flutter build macos --release --no-codesign
+          flutter build macos --release
           APP_PATH="$(find build/macos/Build/Products/Release -maxdepth 1 -type d -name '*.app' -print -quit)"
           test -n "$APP_PATH"
           ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "$RUNNER_TEMP/nvpn-macos-unsigned.zip"

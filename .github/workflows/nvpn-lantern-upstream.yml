@@ -1,4 +1,4 @@
-name: N-VPN Lite native client
+name: N-VPN Lite Android APK + Windows installer
 
 on:
   workflow_dispatch:
@@ -243,75 +243,6 @@ jobs:
         with:
           name: nvpn-lite-android-arm64
           path: third_party/lantern/nvpn-lite-installer.apk
-          if-no-files-found: error
-          retention-days: 14
-
-  linux:
-    name: N-VPN Lite Linux release (Flutter + Go/Radiance)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    needs: overlay-tests
-    steps:
-      - name: Checkout pinned upstream repositories
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
-      - name: Set up Go from pinned Lantern module
-        uses: actions/setup-go@v5
-        with:
-          go-version-file: third_party/lantern/go.mod
-          cache: true
-          cache-dependency-path: |
-            third_party/lantern/go.sum
-            third_party/radiance/go.sum
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Set up Flutter 3.50.1
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: "3.50.1"
-          channel: stable
-          cache: true
-          cache-key: flutter-3.50.1-nvpn-lantern-linux
-      - name: Install Linux dependencies
-        run: |
-          # The preinstalled Microsoft APT feed can return 403 on this runner.
-          # It is not needed for the N-VPN Linux build toolchain.
-          for source in /etc/apt/sources.list.d/*microsoft*; do
-            if [ -e "$source" ]; then sudo mv "$source" "$source.disabled"; fi
-          done
-          sudo apt-get update
-          sudo apt-get install -y build-essential clang cmake curl file git libayatana-appindicator3-dev libblkid-dev libgtk-3-dev liblzma-dev libsecret-1-dev libssl-dev libwebkit2gtk-4.1-dev ninja-build pkg-config patchelf
-          go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.45.0
-      - name: Prepare N-VPN overlay and resolve packages
-        run: |
-          python scripts/lantern/prepare_nvpn_fork.py
-          python -m unittest discover -s scripts/lantern -p 'test_*.py' -v
-      - name: Render N-VPN app, tray and platform icons
-        shell: bash
-        run: |
-          npm install --no-save --no-package-lock sharp
-          python -m pip install --disable-pip-version-check pillow
-          node scripts/lantern/render_nvpn_icons.mjs "$GITHUB_WORKSPACE"
-          python scripts/lantern/package_nvpn_icons.py "$GITHUB_WORKSPACE"
-      - name: Install Go desktop dependencies and build Linux packages
-        working-directory: third_party/lantern
-        env:
-          APP: nvpn
-          INSTALLER_NAME: nvpn-lite-installer
-          CAPITALIZED_APP: N-VPN
-        run: |
-          make pubget gen
-          make install-linux-deps
-          make linux-release-ci APP=nvpn INSTALLER_NAME=nvpn-lite-installer CAPITALIZED_APP=N-VPN
-          ls -lh nvpn-lite-installer*.deb
-      - name: Upload full N-VPN Linux packages
-        uses: actions/upload-artifact@v4
-        with:
-          name: nvpn-lite-linux-deb
-          path: third_party/lantern/nvpn-lite-installer*.deb
           if-no-files-found: error
           retention-days: 14
 

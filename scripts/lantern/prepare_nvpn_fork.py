@@ -383,10 +383,10 @@ def patch_nvpn_multi_profile_import(lantern: Path) -> None:
 	return json.Marshal(tags)
 }"""
     new_core = """func (lc *LanternCore) AddServersByURL(urls string, _ bool) ([]byte, error) {
-	urls = strings.ReplaceAll(urls, "\\\\r\\\\n", "\\\\n")
-	urls = strings.ReplaceAll(urls, "\\\\r", "\\\\n")
+	urls = strings.ReplaceAll(urls, "\\r\\n", "\\n")
+	urls = strings.ReplaceAll(urls, "\\r", "\\n")
 	var profiles []string
-	for _, line := range strings.Split(urls, "\\\\n") {
+	for _, line := range strings.Split(urls, "\\n") {
 		line = strings.TrimSpace(line)
 		if line != "" {
 			profiles = append(profiles, line)
@@ -437,14 +437,14 @@ def patch_nvpn_multi_profile_import(lantern: Path) -> None:
 
     selection = lantern / "lib" / "features" / "vpn" / "server_selection.dart"
     old_tile = """  Widget _privateServerTile(Server server, bool isSelected) => AppTile(
-    tileKey: Key('server_selection.private_server.\${server.tag}'),
+    tileKey: Key('server_selection.private_server.\x24{server.tag}'),
     onPressed: () {"""
     new_tile = """  Widget _privateServerTile(Server server, bool isSelected) {
     final locationLabel = server.location.city.isNotEmpty
         ? server.location.city
         : (server.serverIP.isNotEmpty ? server.serverIP : server.tag);
     return AppTile(
-    tileKey: Key('server_selection.private_server.\${server.tag}'),
+    tileKey: Key('server_selection.private_server.\x24{server.tag}'),
     onPressed: () {"""
     replace_once(selection, old_tile, new_tile, "server location fallback tile")
     old_icon = """    icon: Flag(
@@ -458,8 +458,8 @@ def patch_nvpn_multi_profile_import(lantern: Path) -> None:
             size: const Size(40, 28),
           ),"""
     replace_once(selection, old_icon, new_icon, "server location fallback icon")
-    old_subtitle = """        '\${server.location.city} - \${server.type}',"""
-    new_subtitle = """        '$locationLabel - \${server.type}',"""
+    old_subtitle = """        '\x24{server.location.city} - \x24{server.type}',"""
+    new_subtitle = """        '$locationLabel - \x24{server.type}',"""
     replace_once(selection, old_subtitle, new_subtitle, "server endpoint fallback label")
     old_end = """    trailing: isSelected ? AppImage(path: AppImagePaths.check) : null,
   );"""
@@ -486,7 +486,7 @@ func TestNVpnMultiProfileImportUsesEachNonEmptyLine(t *testing.T) {
     ctx := t.Context()
     first := "vless://user@example.net:443?security=tls#netherlands"
     second := "hysteria2://password@example.org:443?sni=example.org#singapore"
-    payload := "  " + first + "\\\\r\\\\n\\\\n  " + second + "  "
+    payload := "  " + first + "\\r\\n\\n  " + second + "  "
     wantURLs := []string{first, second}
     wantTags := []string{"netherlands", "singapore"}
     calls := 0
@@ -530,7 +530,7 @@ func TestNVpnMultiProfileImportRejectsMixedInviteAndProfiles(t *testing.T) {
             return nil, nil
         }),
     }
-    payload := "nvpn://private-server?ip=203.0.113.1&port=443&token=secret&name=nl\\\\n" +
+    payload := "nvpn://private-server?ip=203.0.113.1&port=443&token=secret&name=nl\\n" +
         "vless://user@example.net:443?security=tls"
     _, err := lc.AddServersByURL(payload, false)
     if err == nil || !strings.Contains(err.Error(), "must be imported separately") {

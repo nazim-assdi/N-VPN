@@ -866,6 +866,11 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             self.assertNotIn("Future.delayed(const Duration(seconds: 4))", available)
             self.assertNotIn("shareSnapshotPollingProvider", home)
             self.assertNotIn("usePersonalProxiesIntro", home)
+            self.assertEqual(
+                home.count("final tabController = useTabController(initialLength: 2);"),
+                1,
+            )
+            self.assertEqual(home.count("return Scaffold("), 1)
             self.assertIn("0xFF062A3B", colors)
 
 if __name__ == "__main__":

@@ -497,7 +497,7 @@ def patch_nvpn_lite_ui(lantern: Path) -> None:
         contents,
         "    // Congratulate the user once per converted referral",
         "    final tabController = useTabController(initialLength: 2);",
-        "    final tabController = useTabController(initialLength: 2);",
+        "",
         home,
         "cloud account presentation listener",
     )

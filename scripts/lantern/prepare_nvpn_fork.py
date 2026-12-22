@@ -362,6 +362,184 @@ def _replace_between(contents: str, start: str, end: str, replacement: str, path
     return contents[:a] + replacement + contents[b:]
 
 
+
+def patch_nvpn_multi_profile_import(lantern: Path) -> None:
+    """Import multiple real tunnel profiles and keep imported locations visible."""
+    core = lantern / "lantern-core" / "core.go"
+    old_core = """func (lc *LanternCore) AddServersByURL(urls string, _ bool) ([]byte, error) {
+	urls = strings.TrimSpace(urls)
+	if inv, ok := privateserver.ParseInviteURL(urls); ok {
+		if err := privateserver.AddServerManually(inv.IP, inv.Port, inv.Token, inv.Name, true, lc.client, nil); err != nil {
+			return nil, err
+		}
+		return json.Marshal([]string{inv.Name})
+	}
+
+	tags, err := lc.serverImporter.AddServersByURL(lc.ctx, []string{urls}, false)
+	if err != nil {
+		return nil, err
+	}
+
+	return json.Marshal(tags)
+}"""
+    new_core = """func (lc *LanternCore) AddServersByURL(urls string, _ bool) ([]byte, error) {
+	urls = strings.ReplaceAll(urls, "\\\\r\\\\n", "\\\\n")
+	urls = strings.ReplaceAll(urls, "\\\\r", "\\\\n")
+	var profiles []string
+	for _, line := range strings.Split(urls, "\\\\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			profiles = append(profiles, line)
+		}
+	}
+	if len(profiles) == 0 {
+		return nil, fmt.Errorf("no server profiles were provided")
+	}
+
+	// Private-server invitations carry a single server-manager identity. Keep
+	// their existing authenticated join flow and don't mix them with raw links.
+	if inv, ok := privateserver.ParseInviteURL(profiles[0]); ok {
+		if len(profiles) != 1 {
+			return nil, fmt.Errorf("private-server invitations must be imported separately")
+		}
+		if err := privateserver.AddServerManually(inv.IP, inv.Port, inv.Token, inv.Name, true, lc.client, nil); err != nil {
+			return nil, err
+		}
+		return json.Marshal([]string{inv.Name})
+	}
+	for _, profile := range profiles {
+		if _, ok := privateserver.ParseInviteURL(profile); ok {
+			return nil, fmt.Errorf("private-server invitations must be imported separately")
+		}
+	}
+
+	// Radiance parses every supplied URL into a separately selectable outbound.
+	// Newlines are the portable clipboard format used by the N-VPN import field.
+	tags, err := lc.serverImporter.AddServersByURL(lc.ctx, profiles, false)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(tags)
+}"""
+    replace_once(core, old_core, new_core, "multi-profile tunnel import")
+
+    join = lantern / "lib" / "features" / "private_server" / "join_private_server.dart"
+    old_field = """                    autocorrect: false,
+                    enableIMEPersonalizedLearning: false,
+                    prefixIcon: AppImage(path: AppImagePaths.key),"""
+    new_field = """                    autocorrect: false,
+                    enableIMEPersonalizedLearning: false,
+                    maxLines: 6,
+                    keyboardType: TextInputType.multiline,
+                    helperText: 'Paste one compatible tunnel link per line to add multiple locations.',
+                    prefixIcon: AppImage(path: AppImagePaths.key),"""
+    replace_once(join, old_field, new_field, "multi-profile import field")
+
+    selection = lantern / "lib" / "features" / "vpn" / "server_selection.dart"
+    old_tile = """  Widget _privateServerTile(Server server, bool isSelected) => AppTile(
+    tileKey: Key('server_selection.private_server.\${server.tag}'),
+    onPressed: () {"""
+    new_tile = """  Widget _privateServerTile(Server server, bool isSelected) {
+    final locationLabel = server.location.city.isNotEmpty
+        ? server.location.city
+        : (server.serverIP.isNotEmpty ? server.serverIP : server.tag);
+    return AppTile(
+    tileKey: Key('server_selection.private_server.\${server.tag}'),
+    onPressed: () {"""
+    replace_once(selection, old_tile, new_tile, "server location fallback tile")
+    old_icon = """    icon: Flag(
+      countryCode: server.location.countryCode,
+      size: const Size(40, 28),
+    ),"""
+    new_icon = """    icon: server.location.countryCode.isEmpty
+        ? AppImage(path: AppImagePaths.location, width: 40, height: 28)
+        : Flag(
+            countryCode: server.location.countryCode,
+            size: const Size(40, 28),
+          ),"""
+    replace_once(selection, old_icon, new_icon, "server location fallback icon")
+    old_subtitle = """        '\${server.location.city} - \${server.type}',"""
+    new_subtitle = """        '$locationLabel - \${server.type}',"""
+    replace_once(selection, old_subtitle, new_subtitle, "server endpoint fallback label")
+    old_end = """    trailing: isSelected ? AppImage(path: AppImagePaths.check) : null,
+  );"""
+    new_end = """    trailing: isSelected ? AppImage(path: AppImagePaths.check) : null,
+  );
+  }"""
+    replace_once(selection, old_end, new_end, "server location tile closure")
+
+    # The pinned upstream Go tests exercise the real core method with a fake
+    # Radiance importer; they cover CRLF, blank lines, multiple protocols and
+    # the single-invite safety rule without requiring a live VPN node.
+    test_path = lantern / "lantern-core" / "nvpn_multi_profile_import_test.go"
+    test_content = """package lanterncore
+
+import (
+    "context"
+    "encoding/json"
+    "slices"
+    "strings"
+    "testing"
+)
+
+func TestNVpnMultiProfileImportUsesEachNonEmptyLine(t *testing.T) {
+    ctx := t.Context()
+    first := "vless://user@example.net:443?security=tls#netherlands"
+    second := "hysteria2://password@example.org:443?sni=example.org#singapore"
+    payload := "  " + first + "\\\\r\\\\n\\\\n  " + second + "  "
+    wantURLs := []string{first, second}
+    wantTags := []string{"netherlands", "singapore"}
+    calls := 0
+    lc := &LanternCore{
+        ctx: ctx,
+        serverImporter: serverURLImporterFunc(func(gotCtx context.Context, urls []string, skip bool) ([]string, error) {
+            calls++
+            if gotCtx != ctx {
+                t.Error("importer received a different context")
+            }
+            if !slices.Equal(urls, wantURLs) {
+                t.Errorf("imported URLs = %q, want %q", urls, wantURLs)
+            }
+            if skip {
+                t.Error("certificate verification must not be skipped")
+            }
+            return wantTags, nil
+        }),
+    }
+    data, err := lc.AddServersByURL(payload, true)
+    if err != nil {
+        t.Fatal(err)
+    }
+    if calls != 1 {
+        t.Fatalf("importer calls = %d, want 1", calls)
+    }
+    var got []string
+    if err := json.Unmarshal(data, &got); err != nil {
+        t.Fatal(err)
+    }
+    if !slices.Equal(got, wantTags) {
+        t.Errorf("returned tags = %q, want %q", got, wantTags)
+    }
+}
+
+func TestNVpnMultiProfileImportRejectsMixedInviteAndProfiles(t *testing.T) {
+    lc := &LanternCore{
+        ctx: t.Context(),
+        serverImporter: serverURLImporterFunc(func(context.Context, []string, bool) ([]string, error) {
+            t.Fatal("mixed invite input must be rejected before importing raw profiles")
+            return nil, nil
+        }),
+    }
+    payload := "nvpn://private-server?ip=203.0.113.1&port=443&token=secret&name=nl\\\\n" +
+        "vless://user@example.net:443?security=tls"
+    _, err := lc.AddServersByURL(payload, false)
+    if err == nil || !strings.Contains(err.Error(), "must be imported separately") {
+        t.Fatalf("error = %v, want mixed-invite rejection", err)
+    }
+}
+"""
+    test_path.write_text(test_content, encoding="utf-8")
+
 def patch_nvpn_lite_ui(lantern: Path) -> None:
     """Keep the app focused on N-VPN's imported private servers."""
     vpn_tab = lantern / "lib" / "features" / "home" / "vpn_tab.dart"
@@ -1131,6 +1309,7 @@ def prepare(root: Path, check_only: bool = False) -> None:
     patch_desktop_branding(lantern)
     patch_lite_features(lantern)
     patch_nvpn_lite_ui(lantern)
+    patch_nvpn_multi_profile_import(lantern)
     patch_nvpn_theme(lantern)
     patch_android_lite_build(lantern)
     patch_android_always_on(lantern)

@@ -19,6 +19,7 @@ from prepare_nvpn_fork import (
     patch_android_lite_build,
     patch_android_always_on,
     patch_nvpn_lite_ui,
+    patch_nvpn_multi_profile_import,
     patch_nvpn_theme,
 )
 
@@ -872,6 +873,79 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             )
             self.assertEqual(home.count("return Scaffold("), 1)
             self.assertIn("0xFF062A3B", colors)
+
+
+    def test_multi_profile_import_and_unlocated_nodes_remain_selectable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            core_dir = root / "lantern-core"
+            core_dir.mkdir()
+            (core_dir / "core.go").write_text(r"""func (lc *LanternCore) AddServersByURL(urls string, _ bool) ([]byte, error) {
+	urls = strings.TrimSpace(urls)
+	if inv, ok := privateserver.ParseInviteURL(urls); ok {
+		if err := privateserver.AddServerManually(inv.IP, inv.Port, inv.Token, inv.Name, true, lc.client, nil); err != nil {
+			return nil, err
+		}
+		return json.Marshal([]string{inv.Name})
+	}
+
+	tags, err := lc.serverImporter.AddServersByURL(lc.ctx, []string{urls}, false)
+	if err != nil {
+		return nil, err
+	}
+
+	return json.Marshal(tags)
+}""", encoding="utf-8")
+
+            join = root / "lib" / "features" / "private_server" / "join_private_server.dart"
+            join.parent.mkdir(parents=True)
+            join.write_text("""                    autocorrect: false,
+                    enableIMEPersonalizedLearning: false,
+                    prefixIcon: AppImage(path: AppImagePaths.key),""", encoding="utf-8")
+
+            selection = root / "lib" / "features" / "vpn" / "server_selection.dart"
+            selection.parent.mkdir(parents=True)
+            selection.write_text(r"""  Widget _privateServerTile(Server server, bool isSelected) => AppTile(
+    tileKey: Key('server_selection.private_server.${server.tag}'),
+    onPressed: () {
+      if (isSelected) {
+        return;
+      }
+    },
+    icon: Flag(
+      countryCode: server.location.countryCode,
+      size: const Size(40, 28),
+    ),
+    label: server.tag,
+    subtitle: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Text(
+        '${server.location.city} - ${server.type}',
+        style: _textTheme!.labelMedium!.copyWith(color: context.textTertiary),
+      ),
+    ),
+    trailing: isSelected ? AppImage(path: AppImagePaths.blot) : null,
+  );""", encoding="utf-8")
+
+            patch_nvpn_multi_profile_import(root)
+            core = (core_dir / "core.go").read_text(encoding="utf-8")
+            tests = (core_dir / "nvpn_multi_profile_import_test.go").read_text(encoding="utf-8")
+            field = join.read_text(encoding="utf-8")
+            tile = selection.read_text(encoding="utf-8")
+            self.assertIn('strings.Split(urls, "\\n")', core)
+            self.assertIn("private-server invitations must be imported separately", core)
+            self.assertIn("TestNVpnMultiProfileImportUsesEachNonEmptyLine", tests)
+            self.assertIn("TestNVpnMultiProfileImportRejectsMixedInviteAndProfiles", tests)
+            self.assertIn("maxLines: 6", field)
+            self.assertIn("TextInputType.multiline", field)
+            self.assertIn("one compatible tunnel link per line", field)
+            self.assertIn("server.serverIP", tile)
+            self.assertIn("AppImagePaths.location", tile)
+            self.assertIn("locationLabel", tile)
+
+            # The overlay may run again after a cached workspace restore.
+            patch_nvpn_multi_profile_import(root)
+            self.assertEqual(core, (core_dir / "core.go").read_text(encoding="utf-8"))
 
 if __name__ == "__main__":
     unittest.main()

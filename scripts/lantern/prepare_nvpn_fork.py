@@ -463,7 +463,7 @@ def patch_nvpn_multi_profile_import(lantern: Path) -> None:
     replace_once(selection, old_subtitle, new_subtitle, "server endpoint fallback label")
     old_end = """    trailing: isSelected ? AppImage(path: AppImagePaths.blot) : null,
   );"""
-    new_end = """    trailing: isSelected ? AppImage(path: AppImagePaths.check) : null,
+    new_end = """    trailing: isSelected ? AppImage(path: AppImagePaths.blot) : null,
   );
   }"""
     replace_once(selection, old_end, new_end, "server location tile closure")

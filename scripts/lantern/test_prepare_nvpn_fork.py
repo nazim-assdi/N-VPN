@@ -604,7 +604,8 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             common = root / "lib" / "core" / "common"
             common.mkdir(parents=True)
             (common / "app_build_info.dart").write_text(
-                "static const bool enablePayments = !suppressIdentifyingFeatures;\n",
+                "static const bool enablePayments = !suppressIdentifyingFeatures;\n"
+                "static const bool enableHelperInvites = !suppressIdentifyingFeatures;\n",
                 encoding="utf-8",
             )
             ref_dir = root / "lib" / "core" / "extensions"
@@ -696,7 +697,9 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
                 encoding="utf-8",
             )
             patch_lite_features(root)
-            self.assertIn("enablePayments = false", (common / "app_build_info.dart").read_text(encoding="utf-8"))
+            build_info_text = (common / "app_build_info.dart").read_text(encoding="utf-8")
+            self.assertIn("enablePayments = false", build_info_text)
+            self.assertIn("enableHelperInvites = false", build_info_text)
             providers = (ref_dir / "ref.dart").read_text(encoding="utf-8")
             self.assertIn("isUserProProvider = Provider<bool>((ref) => false)", providers)
             self.assertIn("canSelectServerProvider = Provider<bool>((ref) => true)", providers)
@@ -753,6 +756,27 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
                 "  Widget _buildTabs(AvailableServers servers, bool isUserPro) {\n"
                 "    return const SizedBox();\n"
                 "  }\n"
+                "        AppTile(\n"
+                "          tileKey: const Key('server_selection.setup_private_server'),\n"
+                "          label: 'setup_private_server'.i18n,\n"
+                "          onPressed: () => context.pushRoute(PrivateServerSetup()),\n"
+                "        ),\n"
+                "        const DividerSpace(padding: EdgeInsets.zero),\n"
+                "    final invites =\n"
+                "        ref.watch(helperInvitesAvailableProvider) &&\n"
+                "        !PlatformUtils.isTv;\n"
+                "    final hasPersonalProxies = ref.watch(\n"
+                "      helpersProvider.select((s) => s.view.helpers.isNotEmpty),\n"
+                "    );\n"
+                "    final selectedFriend = selected.personalProxyFriendTag;\n"
+                "        PersonalProxiesSection(\n"
+                "          selectedFriend: selectedFriend,\n"
+                "          onSelectFriend: (h) => _select(\n"
+                "            ServerLocationType.personalProxy,\n"
+                "            personalProxySelection(h.outboundTag),\n"
+                "            ServerLocation.personalProxy(friendTag: h.outboundTag),\n"
+                "          ),\n"
+                "        ),\n"
                 "label: 'setup_private_server'.i18n,\n"
                 "            onPressed: () => context.pushRoute(VPNSetting()),\n",
                 encoding="utf-8",
@@ -834,6 +858,11 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             self.assertIn("AppBuildInfo.enablePayments && proBannerShows(ref)", vpn_tab)
             self.assertIn("PrivateServerLocationListView()", selection)
             self.assertIn("JoinPrivateServer()", selection)
+            self.assertNotIn("PrivateServerSetup()", selection)
+            self.assertNotIn("PersonalProxiesSection", selection)
+            self.assertIn("const invites = false;", selection)
+            self.assertIn("const hasPersonalProxies = false;", selection)
+            self.assertNotIn("setup_private_server", selection)
             self.assertNotIn("Future.delayed(const Duration(seconds: 4))", available)
             self.assertNotIn("shareSnapshotPollingProvider", home)
             self.assertNotIn("usePersonalProxiesIntro", home)

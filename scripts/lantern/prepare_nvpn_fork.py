@@ -235,6 +235,8 @@ def patch_lite_features(lantern: Path) -> None:
     build_info = lantern / "lib" / "core" / "common" / "app_build_info.dart"
     replace_once(build_info, "static const bool enablePayments = !suppressIdentifyingFeatures;",
                  "static const bool enablePayments = false;", "N-VPN Lite payment switch")
+    replace_once(build_info, "static const bool enableHelperInvites = !suppressIdentifyingFeatures;",
+                 "static const bool enableHelperInvites = false;", "N-VPN Lite helper-invite switch")
 
     providers = lantern / "lib" / "core" / "extensions" / "ref.dart"
     replace_once(providers,
@@ -428,6 +430,46 @@ def patch_nvpn_lite_ui(lantern: Path) -> None:
         """label: 'join_a_private_server'.i18n,
             onPressed: () => context.pushRoute(JoinPrivateServer()),""",
         1,
+    )
+    # N-VPN only joins operator-managed nodes: no Lantern cloud provisioning.
+    contents = contents.replace(
+        """        AppTile(
+          tileKey: const Key('server_selection.setup_private_server'),
+          label: 'setup_private_server'.i18n,
+          onPressed: () => context.pushRoute(PrivateServerSetup()),
+        ),
+        const DividerSpace(padding: EdgeInsets.zero),
+""",
+        "",
+    )
+    contents = contents.replace(
+        """    final invites =
+        ref.watch(helperInvitesAvailableProvider) &&
+        !PlatformUtils.isTv;""",
+        "    const invites = false;",
+    )
+    # Do not keep background polling or rendering for upstream helper proxies.
+    contents = contents.replace(
+        """    final hasPersonalProxies = ref.watch(
+      helpersProvider.select((s) => s.view.helpers.isNotEmpty),
+    );""",
+        "    const hasPersonalProxies = false;",
+    )
+    contents = contents.replace(
+        "    final selectedFriend = selected.personalProxyFriendTag;\n",
+        "",
+    )
+    contents = contents.replace(
+        """        PersonalProxiesSection(
+          selectedFriend: selectedFriend,
+          onSelectFriend: (h) => _select(
+            ServerLocationType.personalProxy,
+            personalProxySelection(h.outboundTag),
+            ServerLocation.personalProxy(friendTag: h.outboundTag),
+          ),
+        ),
+""",
+        "",
     )
     selection.write_text(contents, encoding="utf-8")
 

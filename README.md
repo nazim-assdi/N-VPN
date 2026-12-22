@@ -2,7 +2,7 @@
 
 **N-VPN Lite is the N Tech VPN app built from the pinned Lantern native client and Radiance networking runtime.**
 
-The project keeps one native client codebase for Android, Windows, Linux, macOS and iOS. The Lite overlay removes the purchase flow from the client, opens client-side Pro feature gates, applies N-VPN artwork across the app, and builds smaller release packages.
+The project keeps one native client codebase for Android, Windows, Linux, macOS and iOS. The Lite overlay removes purchases and Lantern cloud catalogue dependencies, focuses the interface on N-VPN's self-hosted private servers, applies original N-VPN artwork and colours, and builds smaller release packages.
 
 ## What Lite changes
 

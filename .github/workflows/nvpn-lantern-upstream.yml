@@ -277,6 +277,11 @@ jobs:
           cache-key: flutter-3.50.1-nvpn-lantern-linux
       - name: Install Linux dependencies
         run: |
+          # The preinstalled Microsoft APT feed can return 403 on this runner.
+          # It is not needed for the N-VPN Linux build toolchain.
+          for source in /etc/apt/sources.list.d/*microsoft*; do
+            if [ -e "$source" ]; then sudo mv "$source" "$source.disabled"; fi
+          done
           sudo apt-get update
           sudo apt-get install -y build-essential clang cmake curl file git libayatana-appindicator3-dev libblkid-dev libgtk-3-dev liblzma-dev libsecret-1-dev libssl-dev libwebkit2gtk-4.1-dev ninja-build pkg-config patchelf
           go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.45.0

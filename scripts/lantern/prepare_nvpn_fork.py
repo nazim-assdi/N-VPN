@@ -21,7 +21,6 @@ RADIANCE_COMMIT = "de2b85ca383875771fb9ece0396f9af6ac6ecc66"
 SERVER_MANAGER_COMMIT = "6910e75ce3e76d1fc848c4b97ea07fe1a5f305e5"
 LANTERN_BOX_COMMIT = "821e13aad98104157686af4cfd8a0b45cfbd9f1d"
 REPOSITORY_URL = "https://github.com/nazim-assdi/N-VPN"
-API_PLACEHOLDER = "https://api.nvpn.invalid"
 
 class PrepareError(RuntimeError):
     pass
@@ -86,24 +85,29 @@ def patch_server_manager_go_module(manager: Path) -> None:
     )
 
 def patch_radiance_endpoints(radiance: Path) -> None:
-    path = radiance / "common" / "constants.go"
-    text = path.read_text(encoding="utf-8")
-    replacements = {
-        'ProServerURL      = "https://api.getiantem.org"':
-            f'ProServerURL      = "{API_PLACEHOLDER}/pro-server"',
-        'StageProServerURL = "https://api.staging.iantem.io/pro-server"':
-            f'StageProServerURL = "{API_PLACEHOLDER}/pro-server"',
-        'BaseURL           = "https://df.iantem.io/api/v1"':
-            f'BaseURL           = "{API_PLACEHOLDER}/v1"',
-        'StageBaseURL      = "https://api.staging.iantem.io/v1"':
-            f'StageBaseURL      = "{API_PLACEHOLDER}/v1"',
-    }
-    for old, new in replacements.items():
-        if old in text:
-            text = text.replace(old, new, 1)
-        elif new not in text:
-            raise PrepareError(f"Could not isolate upstream service endpoint in {path}: {old}")
-    path.write_text(text, encoding="utf-8")
+    """Use N-VPN's self-hosted private-server API instead of Lantern's cloud control plane.
+
+    The upstream config-new API issues Lantern's hosted server catalogue and
+    account profile. N-VPN does not operate that service, so do not call it or
+    point at a fabricated .invalid hostname. Imported N-VPN Server Manager nodes
+    are sufficient to connect through Radiance without a hosted config catalogue.
+    """
+    backend = radiance / "backend" / "radiance.go"
+    replace_once(
+        backend,
+        "settings.ConfigFetchDisabledKey: env.GetBool(env.DisableFetch),",
+        "settings.ConfigFetchDisabledKey: true,",
+        "N-VPN self-hosted-only config mode",
+    )
+
+    # Keep the private-server API retry budget short when a node is offline.
+    manager = radiance / "servers" / "manager.go"
+    replace_once(
+        manager,
+        "client.RetryMax = 10\n\tclient.RetryWaitMin = 1 * time.Second\n\tclient.RetryWaitMax = 10 * time.Second",
+        "client.RetryMax = 3\n\tclient.RetryWaitMin = 500 * time.Millisecond\n\tclient.RetryWaitMax = 3 * time.Second",
+        "N-VPN private-server retry budget",
+    )
 
 def patch_app_urls(lantern: Path) -> None:
     path = lantern / "lib" / "core" / "common" / "app_urls.dart"
@@ -239,7 +243,7 @@ def patch_lite_features(lantern: Path) -> None:
     homeProvider.select((value) => value.value?.legacyUserData.isPro ?? false),
   );
 });""",
-        "final isUserProProvider = Provider<bool>((ref) => true);",
+        "final isUserProProvider = Provider<bool>((ref) => false);",
         "Lite feature entitlement")
     replace_once(providers,
         """final canSelectServerProvider = Provider<bool>((ref) {
@@ -332,6 +336,216 @@ def patch_lite_features(lantern: Path) -> None:
     contents = contents.replace("if (isUserFree)", "if (AppBuildInfo.enablePayments && isUserFree)")
     account.write_text(contents, encoding="utf-8")
 
+    # N-VPN private-server mode has no Lantern cloud feature-flag dependency.
+    feature_flags = lantern / "lib" / "features" / "home" / "provider" / "feature_flag_notifier.dart"
+    replace_once(
+        feature_flags,
+        """  @override
+  Map<String, dynamic> build() {
+    fetchFeatureFlags();
+    return {};
+  }""",
+        """  @override
+  Map<String, dynamic> build() => const <String, dynamic>{};""",
+        "N-VPN local feature flags",
+    )
+
+
+
+def _replace_between(contents: str, start: str, end: str, replacement: str, path: Path, label: str) -> str:
+    a = contents.find(start)
+    b = contents.find(end, a + len(start)) if a >= 0 else -1
+    if a < 0 or b < 0:
+        raise PrepareError(f"Could not find {label} markers in {path}")
+    return contents[:a] + replacement + contents[b:]
+
+
+def patch_nvpn_lite_ui(lantern: Path) -> None:
+    """Keep the app focused on N-VPN's imported private servers."""
+    vpn_tab = lantern / "lib" / "features" / "home" / "vpn_tab.dart"
+    contents = vpn_tab.read_text(encoding="utf-8")
+    marker = "import 'package:lantern/features/vpn/provider/server_location_notifier.dart';"
+    if marker not in contents:
+        raise PrepareError(f"Cannot add N-VPN UI feature import: {vpn_tab}")
+    if "package:lantern/core/common/app_build_info.dart" not in contents:
+        contents = contents.replace(
+            marker,
+            "import 'package:lantern/core/common/app_build_info.dart';\n" + marker,
+            1,
+        )
+    contents = contents.replace(
+        "if (!tvShell && ref.watch(personalProxyWaitingProvider))",
+        "if (AppBuildInfo.enableHelperInvites && !tvShell && ref.watch(personalProxyWaitingProvider))",
+    )
+    contents = contents.replace(
+        "else if (proBannerShows(ref))",
+        "else if (AppBuildInfo.enablePayments && proBannerShows(ref))",
+    )
+    contents = contents.replace(
+        "if (!isUserPro) ...{",
+        "if (AppBuildInfo.enablePayments && !isUserPro) ...{",
+    )
+    contents = contents.replace(
+        """        smallScreen &&
+        !isUserPro &&
+        serverType != ServerLocationType.privateServer;""",
+        """        AppBuildInfo.enablePayments &&
+        smallScreen &&
+        !isUserPro &&
+        serverType != ServerLocationType.privateServer;""",
+    )
+    vpn_tab.write_text(contents, encoding="utf-8")
+
+    # The N-VPN catalogue is built from nodes imported from N-VPN Server Manager.
+    selection = lantern / "lib" / "features" / "vpn" / "server_selection.dart"
+    contents = selection.read_text(encoding="utf-8")
+    contents = _replace_between(
+        contents,
+        "  Widget _buildBody(\n",
+        "  Widget _buildTabs(AvailableServers servers, bool isUserPro) {",
+        """  Widget _buildBody(
+    AvailableServers servers,
+    ServerLocation selected,
+    bool isUserPro,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSmartLocation(servers, selected),
+        const SizedBox(height: size24),
+        const Expanded(child: PrivateServerLocationListView()),
+      ],
+    );
+  }
+
+""",
+        selection,
+        "private-server-only location picker",
+    )
+    contents = contents.replace(
+        """label: 'setup_private_server'.i18n,
+            onPressed: () => context.pushRoute(VPNSetting()),""",
+        """label: 'join_a_private_server'.i18n,
+            onPressed: () => context.pushRoute(JoinPrivateServer()),""",
+        1,
+    )
+    selection.write_text(contents, encoding="utf-8")
+
+    # Private nodes do not need the four-second global probe-settle wait.
+    available = lantern / "lib" / "features" / "vpn" / "provider" / "available_servers_notifier.dart"
+    contents = available.read_text(encoding="utf-8")
+    contents = _replace_between(
+        contents,
+        "  Future<void> refreshAvailableServersAfterProbeSettle() async {",
+        "  /// A config that drops the personal proxies group refreshes this list;",
+        """  Future<void> refreshAvailableServersAfterProbeSettle() async {
+    await forceFetchAvailableServers();
+  }
+
+""",
+        available,
+        "private-server list refresh",
+    )
+    available.write_text(contents, encoding="utf-8")
+
+    # No cloud account/referral/renewal or peer-sharing lifecycle on the VPN home.
+    home = lantern / "lib" / "features" / "home" / "home.dart"
+    contents = home.read_text(encoding="utf-8")
+    contents = _replace_between(
+        contents,
+        "    // Congratulate the user once per converted referral",
+        "    final tabController = useTabController(initialLength: 2);",
+        "    final tabController = useTabController(initialLength: 2);",
+        home,
+        "cloud account presentation listener",
+    )
+    contents = contents.replace(
+        "    final shareActive = ref.watch(shareProvider.select((s) => s.active));",
+        "    const shareActive = false;",
+    )
+    contents = contents.replace("    ref.read(shareSnapshotPollingProvider);\n", "")
+    contents = contents.replace(
+        """        actions: [
+          if (isUserPro)
+            AppIconButton(
+              path: AppImagePaths.accountCircle,
+              onPressed: () async {
+                final localUser = ref.read(homeProvider).value;
+                final userSignedIn = ref.read(appSettingProvider).userLoggedIn;
+                await openAccountOrProAccountSetup(
+                  context: context,
+                  user: localUser,
+                  userLoggedIn: userSignedIn,
+                );
+              },
+            )
+          // A Pro user signs in through account setup, from the account icon.
+          else if (!userLoggedIn)
+            AppTextButton(
+              label: 'sign_in'.i18n,
+              onPressed: () => appRouter.push(const SignInEmail()),
+            ),
+        ],""",
+        "        actions: const <Widget>[],",
+    )
+    contents = contents.replace(
+        """    final userLoggedIn = ref.watch(
+      appSettingProvider.select((s) => s.userLoggedIn),
+    );
+""",
+        "",
+    )
+    contents = _replace_between(
+        contents,
+        "    // Reconcile the share UI with the backend before anything reads its",
+        "    // A device that has used helper invites refreshes them at launch",
+        "",
+        home,
+        "peer-sharing background reconciliation",
+    )
+    contents = _replace_between(
+        contents,
+        "    // A device that has used helper invites refreshes them at launch",
+        "    // A friend who claimed an invite waits on approval",
+        "",
+        home,
+        "helper invite background refresh",
+    )
+    contents = re.sub(r"    useHelperApprovalPrompt\([\s\S]*?\n    \);\n", "", contents, count=1)
+    contents = re.sub(r"    usePersonalProxiesIntro\([\s\S]*?\n    \);\n", "", contents, count=1)
+    contents = _replace_between(
+        contents,
+        "    // A newly approved pairing this device helps:",
+        "    return Scaffold(",
+        "    return Scaffold(",
+        home,
+        "helper VPN auto-start listener",
+    )
+    home.write_text(contents, encoding="utf-8")
+
+
+def patch_nvpn_theme(lantern: Path) -> None:
+    """Apply N-VPN's navy/teal identity to both light and dark app themes."""
+    colors = lantern / "lib" / "core" / "common" / "app_colors.dart"
+    contents = colors.read_text(encoding="utf-8")
+    palette = {
+        "0xFFF0FDFF": "0xFFE8FAFC",
+        "0xFFD6F6FA": "0xFFC8F3F5",
+        "0xFF6AD8E7": "0xFF83E1E6",
+        "0xFF00BDD6": "0xFF36CCD6",
+        "0xFF009EB2": "0xFF00B4C3",
+        "0xFF008394": "0xFF0093A5",
+        "0xFF005F61": "0xFF067282",
+        "0xFF004D57": "0xFF085664",
+        "0xFF00353D": "0xFF073A4A",
+        "0xFF012D2D": "0xFF062A3B",
+    }
+    for old, new in palette.items():
+        if old in contents:
+            contents = contents.replace(old, new)
+        elif new not in contents:
+            raise PrepareError(f"Could not apply N-VPN brand colour {old} in {colors}")
+    colors.write_text(contents, encoding="utf-8")
 
 def patch_android_lite_build(lantern: Path) -> None:
     """Switch Android to a release package containing only arm64-v8a."""
@@ -874,6 +1088,8 @@ def prepare(root: Path, check_only: bool = False) -> None:
     patch_android_identity(lantern)
     patch_desktop_branding(lantern)
     patch_lite_features(lantern)
+    patch_nvpn_lite_ui(lantern)
+    patch_nvpn_theme(lantern)
     patch_android_lite_build(lantern)
     patch_android_always_on(lantern)
     patch_nvpn_brand_assets(root, lantern)

@@ -19,7 +19,7 @@ The source overlay in scripts/lantern/prepare_nvpn_fork.py:
 
 - Uses N-VPN Lite labels, bundle labels, package descriptions and the nvpn:// URI scheme.
 - Generates launcher, adaptive launcher, notification, tray, splash, Windows, macOS, iOS and Linux icon resources from assets/nvpn.svg.
-- Turns off purchase UI/service initialization and removes client-side Pro-only banners, renewal prompts and location-selection restrictions.
+- Turns off purchase UI/service initialization, disables Lantern cloud feature-flag/config fetches, removes account/premium prompts and presents only N-VPN private-server locations.
 - Keeps the user's selected location locally rather than resetting it solely because of client-side plan status.
 - Builds Android release APKs for arm64-v8a only.
 - Marks app-created Android VPN service intents, so an unmarked system start can be handled as Android Always-on VPN and restore the saved profile.
@@ -37,7 +37,7 @@ The user must enable **Always-on VPN** in Android Settings. A normal app cannot 
 
 Android uses a release build instead of the previous debug APK. The Android AAR and APK include only arm64-v8a native libraries; the ARM32 APK is not produced by the Lite workflow. Release mode, ABI filtering and one architecture remove debug overhead and duplicated native libraries. Actual size is reported by the Actions run; no fixed size reduction is assumed.
 
-Smart Location uses the upstream client's automatic/fastest measured server path. Real speed depends on server availability, measured latency, network route, congestion and server load; the client cannot guarantee a faster internet connection.
+Smart Location uses Radiance's automatic selection over the private servers imported from N-VPN Server Manager. There is no Lantern cloud catalogue or public N-VPN fleet in this client. Deploy a node in each region you want to offer; real speed depends on server availability, measured latency, route, congestion and server load.
 
 ## Builds
 

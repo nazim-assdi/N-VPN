@@ -21,4 +21,8 @@ The app is marked as Always-on capable and restores the previously saved profile
 
 ## Connection speed
 
-The default Smart Location uses server measurements to select the fastest available location. Actual speed still depends on server availability, distance, congestion, route and the user's network.
+Smart Location selects among the N-VPN private servers imported on this device. It cannot show countries where no VPS has been deployed. Actual speed depends on the VPS, distance, congestion, route and the user's network.
+
+## N-VPN server locations
+
+The app does not use Lantern's hosted public server catalogue. Import a node from an N-VPN Server Manager instance you own or are authorized to use. Each VPS appears as one private location. Deploy nodes in additional regions to offer more locations; see [the N-VPN server quick start](NVPN_SERVER_QUICK_START.md).

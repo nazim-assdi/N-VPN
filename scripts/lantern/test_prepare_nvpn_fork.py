@@ -18,6 +18,8 @@ from prepare_nvpn_fork import (
     patch_lite_features,
     patch_android_lite_build,
     patch_android_always_on,
+    patch_nvpn_lite_ui,
+    patch_nvpn_theme,
 )
 
 class OverlayTests(unittest.TestCase):
@@ -34,24 +36,31 @@ class OverlayTests(unittest.TestCase):
             patch_go_module(root)
             self.assertEqual(content, (root / "go.mod").read_text(encoding="utf-8"))
 
-    def test_radiance_never_uses_lantern_production_endpoints(self):
+    def test_radiance_uses_private_server_mode_and_bounded_retries(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            common = root / "common"
-            common.mkdir()
-            (common / "constants.go").write_text(
-                'ProServerURL      = "https://api.getiantem.org"\n'
-                'StageProServerURL = "https://api.staging.iantem.io/pro-server"\n'
-                'BaseURL           = "https://df.iantem.io/api/v1"\n'
-                'StageBaseURL      = "https://api.staging.iantem.io/v1"\n',
+            backend = root / "backend"
+            backend.mkdir()
+            (backend / "radiance.go").write_text(
+                "settings.ConfigFetchDisabledKey: env.GetBool(env.DisableFetch),\n",
+                encoding="utf-8",
+            )
+            servers = root / "servers"
+            servers.mkdir()
+            (servers / "manager.go").write_text(
+                "client.RetryMax = 10\n"
+                "\tclient.RetryWaitMin = 1 * time.Second\n"
+                "\tclient.RetryWaitMax = 10 * time.Second\n",
                 encoding="utf-8",
             )
             patch_radiance_endpoints(root)
-            content = (common / "constants.go").read_text(encoding="utf-8")
-            self.assertIn("https://api.nvpn.invalid/v1", content)
-            self.assertIn("https://api.nvpn.invalid/pro-server", content)
-            self.assertNotIn("getiantem.org", content)
-            self.assertNotIn("iantem.io", content)
+            backend_text = (backend / "radiance.go").read_text(encoding="utf-8")
+            manager_text = (servers / "manager.go").read_text(encoding="utf-8")
+            self.assertIn("settings.ConfigFetchDisabledKey: true,", backend_text)
+            self.assertNotIn("env.GetBool(env.DisableFetch)", backend_text)
+            self.assertIn("client.RetryMax = 3", manager_text)
+            self.assertIn("500 * time.Millisecond", manager_text)
+            self.assertIn("3 * time.Second", manager_text)
             patch_radiance_endpoints(root)
 
     def test_app_links_and_updates_point_to_nvpn_or_an_inert_placeholder(self):
@@ -636,6 +645,16 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
                 "    }\n",
                 encoding="utf-8",
             )
+            feature_flags = root / "lib" / "features" / "home" / "provider" / "feature_flag_notifier.dart"
+            feature_flags.parent.mkdir(parents=True, exist_ok=True)
+            feature_flags.write_text(
+                "  @override\n"
+                "  Map<String, dynamic> build() {\n"
+                "    fetchFeatureFlags();\n"
+                "    return {};\n"
+                "  }\n",
+                encoding="utf-8",
+            )
             services = root / "lib" / "core" / "services"
             services.mkdir(parents=True)
             (services / "injection_container.dart").write_text(
@@ -679,7 +698,7 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             patch_lite_features(root)
             self.assertIn("enablePayments = false", (common / "app_build_info.dart").read_text(encoding="utf-8"))
             providers = (ref_dir / "ref.dart").read_text(encoding="utf-8")
-            self.assertIn("isUserProProvider = Provider<bool>((ref) => true)", providers)
+            self.assertIn("isUserProProvider = Provider<bool>((ref) => false)", providers)
             self.assertIn("canSelectServerProvider = Provider<bool>((ref) => true)", providers)
             self.assertIn("ProRenewalInfo.none", providers)
             self.assertNotIn("dataCapInfoProvider", providers)
@@ -687,6 +706,10 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             self.assertIn("PlatformUtils.isIOS && AppBuildInfo.enablePayments", (services / "injection_container.dart").read_text(encoding="utf-8"))
             self.assertIn("!AppBuildInfo.enablePayments || !isStoreVersion()", (plans / "plans_notifier.dart").read_text(encoding="utf-8"))
             self.assertIn("if (isAuthenticated)", (setting / "setting.dart").read_text(encoding="utf-8"))
+            self.assertIn(
+                "Map<String, dynamic> build() => const <String, dynamic>{};",
+                feature_flags.read_text(encoding="utf-8"),
+            )
             setting_text = (setting / "setting.dart").read_text(encoding="utf-8")
             self.assertIn("AppBuildInfo.enablePayments && (isUserPro || isExpired)", setting_text)
             self.assertIn("AppBuildInfo.enablePayments && !isStoreVersion()", setting_text)
@@ -695,6 +718,126 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             self.assertIn("AppBuildInfo.enablePayments && ref.watch", account_text)
             self.assertIn("AppBuildInfo.enablePayments && isUserFree", account_text)
 
+
+
+    def test_nvpn_private_server_ui_and_theme_are_applied(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lantern = root / "lantern"
+            vpn = lantern / "lib" / "features" / "vpn"
+            home_dir = lantern / "lib" / "features" / "home"
+            provider_dir = vpn / "provider"
+            common_dir = lantern / "lib" / "core" / "common"
+            provider_dir.mkdir(parents=True)
+            home_dir.mkdir(parents=True)
+            common_dir.mkdir(parents=True)
+
+            (home_dir / "vpn_tab.dart").write_text(
+                "import 'package:lantern/features/vpn/provider/server_location_notifier.dart';\n"
+                "if (!tvShell && ref.watch(personalProxyWaitingProvider)) {}\n"
+                "else if (proBannerShows(ref)) {}\n"
+                "if (!isUserPro) ...{\n"
+                "final showDataUsage = smallScreen &&\n"
+                "        !isUserPro &&\n"
+                "        serverType != ServerLocationType.privateServer;\n",
+                encoding="utf-8",
+            )
+            (vpn / "server_selection.dart").write_text(
+                "  Widget _buildBody(\n"
+                "    AvailableServers servers,\n"
+                "    ServerLocation selected,\n"
+                "    bool isUserPro,\n"
+                "  ) {\n"
+                "    return const SizedBox();\n"
+                "  }\n"
+                "  Widget _buildTabs(AvailableServers servers, bool isUserPro) {\n"
+                "    return const SizedBox();\n"
+                "  }\n"
+                "label: 'setup_private_server'.i18n,\n"
+                "            onPressed: () => context.pushRoute(VPNSetting()),\n",
+                encoding="utf-8",
+            )
+            (provider_dir / "available_servers_notifier.dart").write_text(
+                "  Future<void> refreshAvailableServersAfterProbeSettle() async {\n"
+                "    await forceFetchAvailableServers();\n"
+                "    await Future.delayed(const Duration(seconds: 4));\n"
+                "  }\n"
+                "  /// A config that drops the personal proxies group refreshes this list;\n",
+                encoding="utf-8",
+            )
+            (home_dir / "home.dart").write_text(
+                "    // Congratulate the user once per converted referral\n"
+                "    ref.read(homeProvider);\n"
+                "    final tabController = useTabController(initialLength: 2);\n"
+                "    final shareActive = ref.watch(shareProvider.select((s) => s.active));\n"
+                "    ref.read(shareSnapshotPollingProvider);\n"
+                "    final userLoggedIn = ref.watch(appSettingProvider);\n"
+                "        actions: [\n"
+                "          if (isUserPro)\n"
+                "            AppIconButton(\n"
+                "              path: AppImagePaths.accountCircle,\n"
+                "              onPressed: () async {\n"
+                "                final localUser = ref.read(homeProvider).value;\n"
+                "                final userSignedIn = ref.read(appSettingProvider).userLoggedIn;\n"
+                "                await openAccountOrProAccountSetup(\n"
+                "                  context: context,\n"
+                "                  user: localUser,\n"
+                "                  userLoggedIn: userSignedIn,\n"
+                "                );\n"
+                "              },\n"
+                "            )\n"
+                "          // A Pro user signs in through account setup, from the account icon.\n"
+                "          else if (!userLoggedIn)\n"
+                "            AppTextButton(\n"
+                "              label: 'sign_in'.i18n,\n"
+                "              onPressed: () => appRouter.push(const SignInEmail()),\n"
+                "            ),\n"
+                "        ],\n"
+                "    // Reconcile the share UI with the backend before anything reads its\n"
+                "    ref.read(shareProvider);\n"
+                "    // A device that has used helper invites refreshes them at launch\n"
+                "    ref.read(helpersProvider);\n"
+                "    // A friend who claimed an invite waits on approval\n"
+                "    useHelperApprovalPrompt(\n"
+                "      context,\n"
+                "    );\n"
+                "    usePersonalProxiesIntro(\n"
+                "      context,\n"
+                "    );\n"
+                "    // A newly approved pairing this device helps:\n"
+                "    ref.listen<VPNStatus>(vpnProvider);\n"
+                "    return Scaffold(\n",
+                encoding="utf-8",
+            )
+            (common_dir / "app_colors.dart").write_text(
+                "blue1 = 0xFFF0FDFF;\n"
+                "blue2 = 0xFFD6F6FA;\n"
+                "blue3 = 0xFF6AD8E7;\n"
+                "blue4 = 0xFF00BDD6;\n"
+                "blue5 = 0xFF009EB2;\n"
+                "blue6 = 0xFF008394;\n"
+                "blue7 = 0xFF005F61;\n"
+                "blue8 = 0xFF004D57;\n"
+                "blue9 = 0xFF00353D;\n"
+                "blue10 = 0xFF012D2D;\n",
+                encoding="utf-8",
+            )
+
+            patch_nvpn_lite_ui(lantern)
+            patch_nvpn_theme(lantern)
+
+            vpn_tab = (home_dir / "vpn_tab.dart").read_text(encoding="utf-8")
+            selection = (vpn / "server_selection.dart").read_text(encoding="utf-8")
+            available = (provider_dir / "available_servers_notifier.dart").read_text(encoding="utf-8")
+            home = (home_dir / "home.dart").read_text(encoding="utf-8")
+            colors = (common_dir / "app_colors.dart").read_text(encoding="utf-8")
+            self.assertIn("AppBuildInfo.enablePayments && proBannerShows(ref)", vpn_tab)
+            self.assertIn("PrivateServerLocationListView()", selection)
+            self.assertIn("JoinPrivateServer()", selection)
+            self.assertNotIn("Future.delayed(const Duration(seconds: 4))", available)
+            self.assertNotIn("shareSnapshotPollingProvider", home)
+            self.assertNotIn("usePersonalProxiesIntro", home)
+            self.assertIn("0xFF062A3B", colors)
 
 if __name__ == "__main__":
     unittest.main()

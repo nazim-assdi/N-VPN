@@ -517,7 +517,7 @@ def patch_nvpn_lite_ui(lantern: Path) -> None:
         contents,
         "    // A newly approved pairing this device helps:",
         "    return Scaffold(",
-        "    return Scaffold(",
+        "",
         home,
         "helper VPN auto-start listener",
     )

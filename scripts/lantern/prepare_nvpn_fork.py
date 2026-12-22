@@ -461,7 +461,7 @@ def patch_nvpn_multi_profile_import(lantern: Path) -> None:
     old_subtitle = """        '\x24{server.location.city} - \x24{server.type}',"""
     new_subtitle = """        '$locationLabel - \x24{server.type}',"""
     replace_once(selection, old_subtitle, new_subtitle, "server endpoint fallback label")
-    old_end = """    trailing: isSelected ? AppImage(path: AppImagePaths.check) : null,
+    old_end = """    trailing: isSelected ? AppImage(path: AppImagePaths.blot) : null,
   );"""
     new_end = """    trailing: isSelected ? AppImage(path: AppImagePaths.check) : null,
   );

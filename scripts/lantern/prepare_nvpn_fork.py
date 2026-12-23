@@ -152,13 +152,13 @@ def patch_android_identity(lantern: Path) -> None:
     replace_once(gradle, 'packageName                 : "org.getlantern.lantern"',
                  'packageName                 : "com.ntech.nvpn"', "Android app ID")
     replace_once(gradle, 'appName                     : "Lantern"',
-                 'appName                     : "N-VPN Lite"', "Android app label")
+                 'appName                     : "N-VPN"', "Android app label")
     replace_once(gradle, 'sessionName                 : "LanternVpn"',
                  'sessionName                 : "NVpn"', "Android VPN session")
     replace_once(gradle, 'appAuthScheme: stealthMode ? "mobileapp" : "lantern"',
                  'appAuthScheme: stealthMode ? "mobileapp" : "nvpn"', "Android auth URI scheme")
     replace_once(lantern / "pubspec.yaml", "description: Lantern",
-                 "description: N-VPN Lite · N Tech", "Flutter package description")
+                 "description: N-VPN · N Tech", "Flutter package description")
 
     manifest = lantern / "android" / "app" / "src" / "main" / "AndroidManifest.xml"
     text = manifest.read_text(encoding="utf-8")
@@ -169,7 +169,7 @@ def patch_android_identity(lantern: Path) -> None:
     replace_once(build_info, "defaultValue: 'org.getlantern.lantern'",
                  "defaultValue: 'com.ntech.nvpn'", "Dart Android app ID")
     replace_once(build_info, "defaultValue: 'Lantern'",
-                 "defaultValue: 'N-VPN Lite'", "Dart app label")
+                 "defaultValue: 'N-VPN'", "Dart app label")
     replace_once(build_info, "defaultValue: 'LanternVpn'",
                  "defaultValue: 'NVpn'", "Dart VPN session")
     replace_once(build_info, "defaultValue: 'lantern'",
@@ -180,33 +180,33 @@ def patch_desktop_branding(lantern: Path) -> None:
     text = windows.read_text(encoding="utf-8")
     text = text.replace("app_id: 5B599538-42C1-4026-A579-AF079F21A65E",
                         "app_id: 88B40E83-1211-4D29-93A5-43AA8603F42A")
-    text = text.replace("display_name: Lantern", "display_name: N-VPN Lite")
+    text = text.replace("display_name: Lantern", "display_name: N-VPN")
     text = text.replace("publisher: getlantern", "publisher: N Tech")
     text = text.replace("publisher_url: https://github.com/getlantern/lantern",
                         f"publisher_url: {REPOSITORY_URL}")
-    text = text.replace("install_dir_name: Lantern", "install_dir_name: N-VPN Lite")
+    text = text.replace("install_dir_name: Lantern", "install_dir_name: N-VPN")
     windows.write_text(text, encoding="utf-8")
 
     runner = lantern / "windows" / "runner" / "main.cpp"
     text = runner.read_text(encoding="utf-8")
     text = text.replace("org.getlantern.lantern.single-instance", "com.ntech.nvpn.client.single-instance")
     text = text.replace("org.getlantern.lantern.window-ready", "com.ntech.nvpn.client.window-ready")
-    text = text.replace('window.Create(L"lantern"', 'window.Create(L"N-VPN Lite"')
+    text = text.replace('window.Create(L"lantern"', 'window.Create(L"N-VPN"')
     runner.write_text(text, encoding="utf-8")
 
     rc = lantern / "windows" / "runner" / "Runner.rc"
     text = rc.read_text(encoding="utf-8")
     text = text.replace("org.getlantern", "N Tech")
     text = text.replace("getlantern", "N Tech")
-    text = text.replace('"lantern"', '"N-VPN Lite"')
+    text = text.replace('"lantern"', '"N-VPN"')
     rc.write_text(text, encoding="utf-8")
 
     deb = lantern / "linux" / "packaging" / "deb" / "make_config.yaml"
     text = deb.read_text(encoding="utf-8")
-    text = text.replace("display_name: Lantern", "display_name: N-VPN Lite")
+    text = text.replace("display_name: Lantern", "display_name: N-VPN")
     text = text.replace("package_name: Lantern", "package_name: nvpn-lite")
     text = text.replace("  name: teamlantern\n  email: admin@getlantern.org", "  name: N Tech")
-    text = text.replace("  - Lantern", "  - N-VPN Lite")
+    text = text.replace("  - Lantern", "  - N-VPN")
     text = text.replace("generic_name: Lantern", "generic_name: VPN")
     deb.write_text(text, encoding="utf-8")
 
@@ -214,7 +214,7 @@ def patch_desktop_branding(lantern: Path) -> None:
     text = nfpm.read_text(encoding="utf-8")
     text = text.replace("name: lantern", "name: nvpn-lite", 1)
     text = text.replace("maintainer: teamlantern <admin@getlantern.org>", "maintainer: N Tech")
-    text = text.replace("description: Lantern", "description: N-VPN Lite")
+    text = text.replace("description: Lantern", "description: N-VPN")
     text = text.replace("vendor: teamlantern", "vendor: N Tech")
     text = text.replace("homepage: https://getlantern.org", f"homepage: {REPOSITORY_URL}")
     text = text.replace("license: Other", "license: GPL-3.0")
@@ -222,10 +222,10 @@ def patch_desktop_branding(lantern: Path) -> None:
 
     desktop = lantern / "linux" / "packaging" / "desktop" / "lantern.desktop"
     text = desktop.read_text(encoding="utf-8")
-    text = text.replace("Name=Lantern", "Name=N-VPN Lite")
+    text = text.replace("Name=Lantern", "Name=N-VPN")
     text = text.replace("GenericName=Lantern", "GenericName=VPN")
     text = text.replace("Comment=Lantern Internet Freedom Tool", "Comment=N-VPN secure connection client")
-    text = text.replace("Keywords=Lantern;", "Keywords=N-VPN Lite;")
+    text = text.replace("Keywords=Lantern;", "Keywords=N-VPN;")
     desktop.write_text(text, encoding="utf-8")
 
 
@@ -234,9 +234,9 @@ def patch_lite_features(lantern: Path) -> None:
     """Expose client-side feature gates in Lite and disable in-app billing."""
     build_info = lantern / "lib" / "core" / "common" / "app_build_info.dart"
     replace_once(build_info, "static const bool enablePayments = !suppressIdentifyingFeatures;",
-                 "static const bool enablePayments = false;", "N-VPN Lite payment switch")
+                 "static const bool enablePayments = false;", "N-VPN payment switch")
     replace_once(build_info, "static const bool enableHelperInvites = !suppressIdentifyingFeatures;",
-                 "static const bool enableHelperInvites = false;", "N-VPN Lite helper-invite switch")
+                 "static const bool enableHelperInvites = false;", "N-VPN helper-invite switch")
 
     providers = lantern / "lib" / "core" / "extensions" / "ref.dart"
     replace_once(providers,
@@ -744,6 +744,27 @@ def patch_nvpn_lite_ui(lantern: Path) -> None:
     home.write_text(contents, encoding="utf-8")
 
 
+def patch_localized_branding(lantern: Path) -> None:
+    """Replace Lantern product text in translated UI strings, not source keys."""
+    locale_dir = lantern / "assets" / "locales"
+    if not locale_dir.is_dir():
+        raise PrepareError(f"Upstream localization directory is missing: {locale_dir}")
+    for path in sorted(locale_dir.glob("*.po")):
+        lines = path.read_text(encoding="utf-8").splitlines(keepends=True)
+        in_msgstr = False
+        updated = []
+        for line in lines:
+            stripped = line.lstrip()
+            if stripped.startswith("msgid "):
+                in_msgstr = False
+            elif stripped.startswith("msgstr"):
+                in_msgstr = True
+            if in_msgstr:
+                line = re.sub(r"(?i)\\blantern\\b", "N-VPN", line)
+            updated.append(line)
+        path.write_text("".join(updated), encoding="utf-8")
+
+
 def patch_nvpn_theme(lantern: Path) -> None:
     """Apply N-VPN's navy/teal identity to both light and dark app themes."""
     colors = lantern / "lib" / "core" / "common" / "app_colors.dart"
@@ -775,7 +796,7 @@ def patch_android_lite_build(lantern: Path) -> None:
     makefile = lantern / "Makefile"
     replace_once(makefile,
         "\t$(call android_apk_for_abi,armeabi-v7a,android-arm,$(ANDROID_RELEASE_APK_ARMV7))",
-        '\t@echo "N-VPN Lite: skipping 32-bit ARM APK; arm64-v8a release only"',
+        '\t@echo "N-VPN: skipping 32-bit ARM APK; arm64-v8a release only"',
         "Lite Android ARM32 package removal")
 
 
@@ -921,9 +942,9 @@ def patch_server_manager(lantern: Path, manager: Path) -> None:
 
     init_cmd = manager / "cmd" / "cmd_init.go"
     replace_once(init_cmd, "Paste this link into Lantern VPN app:",
-                 "Paste this link into N-VPN Lite app:", "private-server setup instruction")
+                 "Paste this link into N-VPN app:", "private-server setup instruction")
     replace_once(init_cmd, "Or scan this QR code in Lantern VPN app:",
-                 "Or scan this QR code in N-VPN Lite app:", "private-server QR instruction")
+                 "Or scan this QR code in N-VPN app:", "private-server QR instruction")
 
     serve_cmd = manager / "cmd" / "cmd_serve.go"
     replace_once(serve_cmd, "Welcome to Lantern Server Manager.",
@@ -990,7 +1011,7 @@ def patch_apple_and_linux_deep_links(lantern: Path) -> None:
 
     ios = lantern / "ios" / "Runner" / "Info.plist"
     replace_once(ios, "<key>CFBundleDisplayName</key>\n\t<string>Lantern</string>",
-                 "<key>CFBundleDisplayName</key>\n\t<string>N-VPN Lite</string>", "iOS display name")
+                 "<key>CFBundleDisplayName</key>\n\t<string>N-VPN</string>", "iOS display name")
     replace_once(ios, "<key>CFBundleName</key>\n\t<string>lantern</string>",
                  "<key>CFBundleName</key>\n\t<string>nvpn</string>", "iOS bundle name")
     replace_once(ios, "<string>org.getlantern.lantern</string>",
@@ -1008,7 +1029,7 @@ def patch_apple_and_linux_deep_links(lantern: Path) -> None:
     if not desktop.is_file():
         raise PrepareError(f"Linux desktop launcher is missing in {desktop_dir}")
     text = desktop.read_text(encoding="utf-8")
-    text = text.replace("Name=Lantern", "Name=N-VPN Lite")
+    text = text.replace("Name=Lantern", "Name=N-VPN")
     text = text.replace("Exec=lantern %U", "Exec=nvpn %U")
     text = text.replace("Icon=lantern", "Icon=nvpn")
     text = text.replace("MimeType=x-scheme-handler/lantern;", "MimeType=x-scheme-handler/nvpn;")
@@ -1022,7 +1043,7 @@ def patch_radiance_daemon(radiance: Path) -> None:
     replace_once(windows, 'serviceName = "LanternSvc"',
                  'serviceName = "NVpnSvc"', "Windows VPN service identity")
     replace_once(windows, 'binPath     = "C:\\\\Program Files\\\\Lantern\\\\" + serviceName + ".exe"',
-                 'binPath     = "C:\\\\Program Files\\\\N-VPN Lite\\\\" + serviceName + ".exe"',
+                 'binPath     = "C:\\\\Program Files\\\\N-VPN\\\\" + serviceName + ".exe"',
                  "Windows VPN service install path")
     replace_once(windows, 'Description:  "Lantern Daemon Service"',
                  'Description:  "N-VPN Background VPN Service"', "Windows service description")
@@ -1126,8 +1147,8 @@ def patch_native_installers(lantern: Path) -> None:
     inno = lantern / "windows" / "packaging" / "exe" / "inno_setup.iss"
     for old, new in [
         ('#define SvcName          "LanternSvc"', '#define SvcName          "NVpnSvc"'),
-        ('#define ProgramDataDir   "{commonappdata}\\Lantern"', '#define ProgramDataDir   "{commonappdata}\\N-VPN Lite"'),
-        ('#define ServiceInstallDir "C:\\Program Files\\Lantern"', '#define ServiceInstallDir "C:\\Program Files\\N-VPN Lite"'),
+        ('#define ProgramDataDir   "{commonappdata}\\Lantern"', '#define ProgramDataDir   "{commonappdata}\\N-VPN"'),
+        ('#define ServiceInstallDir "C:\\Program Files\\Lantern"', '#define ServiceInstallDir "C:\\Program Files\\N-VPN"'),
         ('SetupMutex=Global\\LanternSetup-{{APP_ID}}', 'SetupMutex=Global\\NvpnSetup-{{APP_ID}}'),
         ("{app}\\arm64\\lanternd.exe", "{app}\\arm64\\nvpnd.exe"),
         ("{app}\\lanternd.exe", "{app}\\nvpnd.exe"),
@@ -1149,8 +1170,8 @@ Root: HKCU; Subkey: "Software\Classes\nvpn\shell\open\command"; ValueType: strin
     deb = lantern / "linux" / "packaging" / "deb" / "make_config.yaml"
     text = deb.read_text(encoding="utf-8")
     for old, new in [
-        ("display_name: Lantern", "display_name: N-VPN Lite"),
-        ("display_name: N-VPN", "display_name: N-VPN Lite"),
+        ("display_name: Lantern", "display_name: N-VPN"),
+        ("display_name: N-VPN", "display_name: N-VPN"),
         ("package_name: Lantern", "package_name: nvpn-lite"),
         ("package_name: N-VPN", "package_name: nvpn-lite"),
         ("name: teamlantern", "name: N Tech"),
@@ -1167,8 +1188,8 @@ Root: HKCU; Subkey: "Software\Classes\nvpn\shell\open\command"; ValueType: strin
         ("name: lantern", "name: nvpn-lite"),
         ("name: nvpn", "name: nvpn-lite"),
         ("maintainer: teamlantern <admin@getlantern.org>", "maintainer: N Tech"),
-        ("description: Lantern", "description: N-VPN Lite"),
-        ("description: N-VPN", "description: N-VPN Lite"),
+        ("description: Lantern", "description: N-VPN"),
+        ("description: N-VPN", "description: N-VPN"),
         ("vendor: teamlantern", "vendor: N Tech"),
         ("homepage: https://getlantern.org", f"homepage: {REPOSITORY_URL}"),
         ("license: Other", "license: GPL-3.0"),
@@ -1203,8 +1224,8 @@ Root: HKCU; Subkey: "Software\Classes\nvpn\shell\open\command"; ValueType: strin
     if not nvpn_desktop.exists():
         desktop.rename(nvpn_desktop)
     if "Name=Lantern" in nvpn_desktop.read_text(encoding="utf-8"):
-        replace_once(nvpn_desktop, "Name=Lantern", "Name=N-VPN Lite", "Linux app display name")
-    elif "Name=N-VPN Lite" not in nvpn_desktop.read_text(encoding="utf-8"):
+        replace_once(nvpn_desktop, "Name=Lantern", "Name=N-VPN", "Linux app display name")
+    elif "Name=N-VPN" not in nvpn_desktop.read_text(encoding="utf-8"):
         raise PrepareError(f"Unexpected Linux desktop display name: {nvpn_desktop}")
     replace_once(nvpn_desktop, "Exec=lantern %U", "Exec=nvpn %U", "Linux launcher command")
     text = nvpn_desktop.read_text(encoding="utf-8")
@@ -1223,9 +1244,9 @@ def patch_apple_bundle_ids(lantern: Path) -> None:
         if path.parts[-3] == "macos":
             text = text.replace("Lantern.app", "N-VPN.app")
             text = text.replace('INFOPLIST_KEY_CFBundleDisplayName = "Lantern Network Extension";',
-                                'INFOPLIST_KEY_CFBundleDisplayName = "N-VPN Lite Network Extension";')
+                                'INFOPLIST_KEY_CFBundleDisplayName = "N-VPN Network Extension";')
             text = text.replace("INFOPLIST_KEY_CFBundleDisplayName = Lantern;",
-                                'INFOPLIST_KEY_CFBundleDisplayName = "N-VPN Lite";')
+                                'INFOPLIST_KEY_CFBundleDisplayName = "N-VPN";')
             text = text.replace("DEVELOPMENT_TEAM[sdk=macosx*] = ACZRKC3LQ9;",
                                 'DEVELOPMENT_TEAM[sdk=macosx*] = "";')
             text = text.replace('CODE_SIGN_IDENTITY = "Developer ID Application: Brave New Software Project, Inc (ACZRKC3LQ9)";',
@@ -1310,6 +1331,7 @@ def prepare(root: Path, check_only: bool = False) -> None:
     patch_lite_features(lantern)
     patch_nvpn_lite_ui(lantern)
     patch_nvpn_multi_profile_import(lantern)
+    patch_localized_branding(lantern)
     patch_nvpn_theme(lantern)
     patch_android_lite_build(lantern)
     patch_android_always_on(lantern)
@@ -1353,9 +1375,9 @@ def main() -> int:
     except PrepareError as exc:
         print(f"N-VPN Lantern fork preparation failed: {exc}", file=sys.stderr)
         return 1
-    print("N-VPN Lite Lantern/Radiance source pins verified.")
+    print("N-VPN Lantern/Radiance source pins verified.")
     if not args.check_only:
-        print("N-VPN Lite branding, free-first client features, arm64 release and Always-on VPN applied.")
+        print("N-VPN branding, free-first client features, arm64 release and Always-on VPN applied.")
     return 0
 
 if __name__ == "__main__":

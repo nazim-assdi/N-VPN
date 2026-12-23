@@ -1,0 +1,11 @@
+import fs from "node:fs/promises";
+import path from "node:path";
+import sharp from "sharp";
+import pngToIco from "png-to-ico";
+const output = path.resolve("src-tauri/icons");
+const source = await fs.readFile(path.resolve("public/nvpn.svg"));
+await fs.mkdir(output, { recursive: true });
+const png = await sharp(source).resize(512, 512).png().toBuffer();
+await fs.writeFile(path.join(output, "icon.png"), png);
+await fs.writeFile(path.join(output, "icon.ico"), await pngToIco([png]));
+console.log("Generated N-VPN Lite desktop icons.");

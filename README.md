@@ -32,6 +32,12 @@ cd N-VPN
 git submodule update --init --recursive
 ```
 
+## Tauri Lite (Windows)
+
+A separate lightweight Windows desktop client lives in the tauri-lite folder. It uses a Tauri 2 + Rust shell and keeps the pinned Go/Radiance engine as a Windows service. The dedicated **N-VPN Tauri Lite Windows x64** Actions workflow builds the installer.
+
+Android is not packaged by this workflow. Its Kotlin VpnService, foreground notification and TUN handoff must be completed before publishing an Android build.
+
 ## Build packages
 
 Open **Actions → N-VPN native client** and run the workflow. It builds the ARM64 Android release APK, Linux DEB, Windows installer and private-server binaries. The Apple workflow creates an unsigned macOS app and an iOS simulator artifact; signed Apple distribution requires the distributor's own developer credentials.

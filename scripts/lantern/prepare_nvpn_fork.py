@@ -1045,6 +1045,26 @@ def patch_radiance_daemon(radiance: Path) -> None:
     replace_once(windows, 'binPath     = "C:\\\\Program Files\\\\Lantern\\\\" + serviceName + ".exe"',
                  'binPath     = "C:\\\\Program Files\\\\N-VPN\\\\" + serviceName + ".exe"',
                  "Windows VPN service install path")
+
+    # Tauri can install under a user-selected per-machine directory. Accept
+    # its explicit service path while preserving the legacy default.
+    windows_text = windows.read_text(encoding="utf-8")
+    windows_text = re.sub(r"^\s*binPath\s*=.*\n", "", windows_text, count=1, flags=re.MULTILINE)
+    if "var binPath = func() string {" not in windows_text:
+        helper = r'''var binPath = func() string {
+    if override := os.Getenv("NVPN_SERVICE_BIN"); override != "" {
+        return override
+    }
+    return "C:\\Program Files\\N-VPN\\" + serviceName + ".exe"
+}()
+
+'''
+        marker = "var isWindowsService bool"
+        if marker in windows_text:
+            windows_text = windows_text.replace(marker, helper + marker, 1)
+        else:
+            windows_text = windows_text.rstrip() + "\n\n" + helper
+    windows.write_text(windows_text, encoding="utf-8")
     replace_once(windows, 'Description:  "Lantern Daemon Service"',
                  'Description:  "N-VPN Background VPN Service"', "Windows service description")
 

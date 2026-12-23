@@ -298,6 +298,7 @@ class OverlayTests(unittest.TestCase):
             self.assertIn('serviceName = "NVpnSvc"', win)
             self.assertIn('C:\\\\Program Files\\\\N-VPN\\\\', win)
             self.assertIn("N-VPN Background VPN Service", win)
+            self.assertIn("NVPN_SERVICE_BIN", win)
             self.assertIn('serviceName     = "nvpnd"', linux)
             self.assertIn("RuntimeDirectory=nvpn", linux)
             self.assertIn('serviceName = "com.ntech.nvpn.nvpnd"', darwin)

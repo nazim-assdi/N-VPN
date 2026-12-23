@@ -1,0 +1,11 @@
+{
+ "$schema":"https://schema.tauri.app/config/2",
+ "productName":"N-VPN Lite","version":"1.0.0","identifier":"com.ntech.nvpn",
+ "build":{"beforeDevCommand":"npm run dev","devUrl":"http://localhost:1420","beforeBuildCommand":"npm run build","frontendDist":"../dist"},
+ "app":{"windows":[{"title":"N-VPN Lite","width":1120,"height":790,"minWidth":740,"minHeight":620,"center":true,"resizable":true}],
+ "security":{"csp":"default-src 'self'; img-src 'self' data: asset:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src ipc: http://ipc.localhost"}},
+ "bundle":{"active":true,"targets":["nsis"],"icon":["icons/icon.png","icons/icon.ico"],
+ "resources":{"binaries/nvpnctl.exe":"nvpnctl.exe","binaries/nvpnd.exe":"nvpnd.exe"},
+ "windows":{"webviewInstallMode":{"type":"downloadBootstrapper","silent":true},
+ "nsis":{"installMode":"perMachine","installerHooks":"windows/hooks.nsh","compression":"lzma","languages":["English"]}}}
+}

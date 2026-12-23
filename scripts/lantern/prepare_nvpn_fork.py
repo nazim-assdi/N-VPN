@@ -760,7 +760,7 @@ def patch_localized_branding(lantern: Path) -> None:
             elif stripped.startswith("msgstr"):
                 in_msgstr = True
             if in_msgstr:
-                line = re.sub(r"(?i)\\blantern\\b", "N-VPN", line)
+                line = re.sub(r"(?i)\blantern\b", "N-VPN", line)
             updated.append(line)
         path.write_text("".join(updated), encoding="utf-8")
 

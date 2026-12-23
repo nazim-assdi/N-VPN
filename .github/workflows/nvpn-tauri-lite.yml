@@ -74,9 +74,9 @@ jobs:
           Push-Location 'third_party/radiance'
           go build -trimpath -tags $tags -ldflags '-s -w' -o '../../tauri-lite/src-tauri/binaries/nvpnd.exe' ./cmd/lanternd
           if ($LASTEXITCODE -ne 0) { throw 'Radiance daemon build failed' }
-          Pop-Location
-          Push-Location 'tauri-lite/go'
-          go build -mod=mod -trimpath -tags $tags -ldflags '-s -w' -o '../src-tauri/binaries/nvpnctl.exe' .
+          New-Item -ItemType Directory -Force -Path 'cmd/nvpnctl' | Out-Null
+          Copy-Item '../../tauri-lite/go/main.go' 'cmd/nvpnctl/main.go' -Force
+          go build -trimpath -tags $tags -ldflags '-s -w' -o '../../tauri-lite/src-tauri/binaries/nvpnctl.exe' ./cmd/nvpnctl
           if ($LASTEXITCODE -ne 0) { throw 'N-VPN IPC bridge build failed' }
           Pop-Location
           if (-not (Test-Path 'tauri-lite/src-tauri/binaries/nvpnd.exe')) { throw 'nvpnd.exe missing' }

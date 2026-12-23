@@ -245,13 +245,13 @@ class OverlayTests(unittest.TestCase):
             locale_dir.mkdir(parents=True)
             english = locale_dir / "en.po"
             english.write_text(
-                'msgid "brand_key"\\n'
-                'msgstr "Welcome to Lantern!"\\n\\n'
-                'msgid "continued_key"\\n'
-                'msgstr ""\\n'
-                '"Lantern is now connected."\\n\\n'
-                'msgid "lantern_servers"\\n'
-                'msgstr "Lantern Servers"\\n',
+                'msgid "brand_key"\n'
+                'msgstr "Welcome to Lantern!"\n\n'
+                'msgid "continued_key"\n'
+                'msgstr ""\n'
+                '"Lantern is now connected."\n\n'
+                'msgid "lantern_servers"\n'
+                'msgstr "Lantern Servers"\n',
                 encoding="utf-8",
             )
             patch_localized_branding(Path(tmp))

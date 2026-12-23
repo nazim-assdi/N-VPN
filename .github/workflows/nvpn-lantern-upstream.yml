@@ -1,4 +1,4 @@
-name: N-VPN Lite Android APK + Windows installer
+name: N-VPN Android APK + Windows installer
 
 on:
   workflow_dispatch:
@@ -154,7 +154,7 @@ jobs:
           retention-days: 30
 
   android:
-    name: N-VPN Lite Android release (Flutter + Go/Radiance)
+    name: N-VPN Android release (Flutter + Go/Radiance)
     runs-on: ubuntu-latest
     timeout-minutes: 120
     needs: overlay-tests
@@ -191,11 +191,11 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: ''
-      - name: Apply the N-VPN Lite identity, free-first gates and Always-on support
+      - name: Apply the N-VPN identity, free-first gates and Always-on support
         run: |
           python scripts/lantern/prepare_nvpn_fork.py
           python -m unittest discover -s scripts/lantern -p 'test_*.py' -v
-      - name: Render all original N-VPN Lite app and system icons
+      - name: Render all original N-VPN app and system icons
         shell: bash
         run: |
           npm install --no-save --no-package-lock sharp
@@ -217,7 +217,7 @@ jobs:
           make install-android-sdk
           make install-android-deps
 
-      - name: Build optimized N-VPN Lite ARM64 release APK
+      - name: Build optimized N-VPN ARM64 release APK
         working-directory: third_party/lantern
         env:
           ANDROID_SDK_ROOT: ${{ env.ANDROID_HOME }}
@@ -228,7 +228,7 @@ jobs:
         run: |
           make android-release APP=nvpn INSTALLER_NAME=nvpn-lite-installer CAPITALIZED_APP=N-VPN
           test -s nvpn-lite-installer.apk
-      - name: Verify N-VPN Lite APK package and native ABI
+      - name: Verify N-VPN APK package and native ABI
         working-directory: third_party/lantern
         shell: bash
         run: |
@@ -238,7 +238,7 @@ jobs:
           BADGING="$("$BUILD_TOOLS/aapt" dump badging "$APK")"
           printf '%s\n' "$BADGING" | grep -q "package: name='com.ntech.nvpn'"
           printf '%s\n' "$BADGING" | grep -q "native-code: 'arm64-v8a'"
-      - name: Upload N-VPN Lite ARM64 release APK
+      - name: Upload N-VPN ARM64 release APK
         uses: actions/upload-artifact@v4
         with:
           name: nvpn-lite-android-arm64
@@ -247,7 +247,7 @@ jobs:
           retention-days: 14
 
   windows:
-    name: N-VPN Lite Windows release installer
+    name: N-VPN Windows release installer
     runs-on: windows-2025
     timeout-minutes: 120
     needs: overlay-tests

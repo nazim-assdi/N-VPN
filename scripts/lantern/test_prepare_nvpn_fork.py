@@ -11,6 +11,7 @@ from prepare_nvpn_fork import (
     patch_go_module,
     patch_native_installers,
     patch_nvpn_brand_assets,
+    patch_localized_branding,
     patch_radiance_daemon,
     patch_radiance_endpoints,
     patch_server_manager,
@@ -191,14 +192,14 @@ class OverlayTests(unittest.TestCase):
             )
             patch_desktop_branding(root)
             win_meta = (windows / "make_config.yaml").read_text(encoding="utf-8")
-            self.assertIn("display_name: N-VPN Lite", win_meta)
+            self.assertIn("display_name: N-VPN", win_meta)
             self.assertIn("publisher: N Tech", win_meta)
             self.assertNotIn("5B599538-42C1-4026-A579-AF079F21A65E", win_meta)
             self.assertIn("N-VPN", (runner / "main.cpp").read_text(encoding="utf-8"))
             self.assertIn("N Tech", (runner / "Runner.rc").read_text(encoding="utf-8"))
             self.assertIn("package_name: nvpn-lite", (deb / "make_config.yaml").read_text(encoding="utf-8"))
             self.assertIn("name: nvpn", (root / "linux" / "packaging" / "nfpm.yaml").read_text(encoding="utf-8"))
-            self.assertIn("Name=N-VPN Lite", (desktop / "lantern.desktop").read_text(encoding="utf-8"))
+            self.assertIn("Name=N-VPN", (desktop / "lantern.desktop").read_text(encoding="utf-8"))
 
 
     def test_nvpn_brand_assets_are_vector_and_app_logo_paths_are_rewritten(self):
@@ -238,6 +239,30 @@ class OverlayTests(unittest.TestCase):
             self.assertIn("assets/images/nvpn_mark.svg", paths)
             self.assertIn("360.0 / 96.0", (widgets / "lantern_logo.dart").read_text(encoding="utf-8"))
 
+    def test_localized_ui_brand_uses_nvpn_without_changing_translation_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            locale_dir = Path(tmp) / "assets" / "locales"
+            locale_dir.mkdir(parents=True)
+            english = locale_dir / "en.po"
+            english.write_text(
+                'msgid "brand_key"\\n'
+                'msgstr "Welcome to Lantern!"\\n\\n'
+                'msgid "continued_key"\\n'
+                'msgstr ""\\n'
+                '"Lantern is now connected."\\n\\n'
+                'msgid "lantern_servers"\\n'
+                'msgstr "Lantern Servers"\\n',
+                encoding="utf-8",
+            )
+            patch_localized_branding(Path(tmp))
+            updated = english.read_text(encoding="utf-8")
+            self.assertIn('msgid "lantern_servers"', updated)
+            self.assertIn('msgstr "N-VPN Servers"', updated)
+            self.assertIn('msgstr "Welcome to N-VPN!"', updated)
+            self.assertIn('"N-VPN is now connected."', updated)
+            self.assertNotIn('msgstr "Lantern Servers"', updated)
+
+
     def test_radiance_daemon_uses_distinct_nvpn_service_identities(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -271,7 +296,7 @@ class OverlayTests(unittest.TestCase):
             darwin = (daemon / "lanternd_darwin.go").read_text(encoding="utf-8")
             main = (daemon / "lanternd.go").read_text(encoding="utf-8")
             self.assertIn('serviceName = "NVpnSvc"', win)
-            self.assertIn('C:\\\\Program Files\\\\N-VPN Lite\\\\', win)
+            self.assertIn('C:\\\\Program Files\\\\N-VPN\\\\', win)
             self.assertIn("N-VPN Background VPN Service", win)
             self.assertIn('serviceName     = "nvpnd"', linux)
             self.assertIn("RuntimeDirectory=nvpn", linux)
@@ -354,7 +379,7 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             self.assertIn("executable_name: nvpn.exe", (windows / "make_config.yaml").read_text(encoding="utf-8"))
             inno_content = inno.read_text(encoding="utf-8")
             self.assertIn('SvcName          "NVpnSvc"', inno_content)
-            self.assertIn(r"Program Files\N-VPN Lite", inno_content)
+            self.assertIn(r"Program Files\N-VPN", inno_content)
             self.assertIn("[Registry]", inno_content)
             self.assertIn(r"Software\Classes\nvpn", inno_content)
             self.assertIn(r'ValueData: """{app}\{{EXECUTABLE_NAME}}"",0"', inno_content)
@@ -453,8 +478,8 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             patch_server_manager(root / "client", manager)
             self.assertIn('Scheme: "nvpn"', (manager / "cmd" / "server.go").read_text(encoding="utf-8"))
             init_text = (manager / "cmd" / "cmd_init.go").read_text(encoding="utf-8")
-            self.assertIn("Paste this link into N-VPN Lite app", init_text)
-            self.assertIn("Or scan this QR code in N-VPN Lite app", init_text)
+            self.assertIn("Paste this link into N-VPN app", init_text)
+            self.assertIn("Or scan this QR code in N-VPN app", init_text)
             singbox = (manager / "common" / "singbox.go").read_text(encoding="utf-8")
             self.assertIn('SingBoxExe = "nvpn-box"', singbox)
             self.assertIn("/etc/nvpn-box", singbox)

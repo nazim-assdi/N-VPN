@@ -145,4 +145,4 @@ neutral_banner = """<?xml version="1.0" encoding="utf-8"?>
 """
 (drawable_dir / "neutral_tv_banner.xml").write_text(neutral_banner, encoding="utf-8")
 
-print("Generated N-VPN Lite app, adaptive, splash and notification icons.")
+print("Generated N-VPN app, adaptive, splash and notification icons.")

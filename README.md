@@ -1,12 +1,12 @@
-# N-VPN Lite
+# N-VPN
 
-**N-VPN Lite is the N Tech VPN app built from the pinned Lantern native client and Radiance networking runtime.**
+**N-VPN is the N Tech VPN app built from the pinned Lantern native client and Radiance networking runtime.**
 
 The project keeps one native client codebase for Android, Windows, Linux, macOS and iOS. The Lite overlay removes purchases and Lantern cloud catalogue dependencies, focuses the interface on N-VPN's self-hosted private servers, applies original N-VPN artwork and colours, and builds smaller release packages.
 
 ## What Lite changes
 
-- N-VPN Lite product identity, package labels, nvpn:// links and original artwork for launcher, adaptive launcher, tray, notification, splash and desktop resources.
+- N-VPN product identity, package labels, nvpn:// links and original artwork for launcher, adaptive launcher, tray, notification, splash and desktop resources.
 - Client-side Pro/upgrade prompts and subscription expiry/renewal notices are disabled. Store payment listeners and product lookups are not started.
 - Manual server selection and other client-side gated features are available without an in-app purchase.
 - Android packages are release-mode, ARM64-only APKs, avoiding a debug universal APK with duplicated 32-bit and 64-bit native libraries.
@@ -21,7 +21,7 @@ The project keeps one native client codebase for Android, Windows, Linux, macOS 
 - third_party/radiance: native Go tunnel/runtime.
 - third_party/lantern-server-manager: optional self-hosted server manager.
 - third_party/lantern-box: optional sing-box data plane.
-- scripts/lantern: N-VPN Lite identity, feature gates, Always-on integration, icon generation and regression tests.
+- scripts/lantern: N-VPN identity, feature gates, Always-on integration, icon generation and regression tests.
 - assets/nvpn.svg: original N-VPN artwork used to generate product icons.
 
 Clone with all pinned submodules:
@@ -34,13 +34,13 @@ git submodule update --init --recursive
 
 ## Build packages
 
-Open **Actions → N-VPN Lite native client** and run the workflow. It builds the ARM64 Android release APK, Linux DEB, Windows installer and private-server binaries. The Apple workflow creates an unsigned macOS app and an iOS simulator artifact; signed Apple distribution requires the distributor's own developer credentials.
+Open **Actions → N-VPN native client** and run the workflow. It builds the ARM64 Android release APK, Linux DEB, Windows installer and private-server binaries. The Apple workflow creates an unsigned macOS app and an iOS simulator artifact; signed Apple distribution requires the distributor's own developer credentials.
 
 Download the installable packages from the corresponding successful Actions run. Passing source-overlay tests is not the same as testing a live VPN connection.
 
 ## Android Always-on
 
-Install N-VPN Lite, launch it and grant Android's VPN permission. Then open **Android Settings → Network/Connections → VPN → N-VPN Lite** and enable **Always-on VPN**. For stricter fail-closed behavior, optionally enable **Block connections without VPN**. Android may block ordinary network access while the VPN is unavailable, so test this setting on the networks you use.
+Install N-VPN, launch it and grant Android's VPN permission. Then open **Android Settings → Network/Connections → VPN → N-VPN** and enable **Always-on VPN**. For stricter fail-closed behavior, optionally enable **Block connections without VPN**. Android may block ordinary network access while the VPN is unavailable, so test this setting on the networks you use.
 
 The app is eligible for Android Always-on startup and restores the saved profile when Android starts the VPN service. A normal app cannot silently switch the OS setting on.
 
@@ -52,4 +52,4 @@ The private-server manager can be built for a Linux VPS that you own or administ
 
 The pinned upstream Lantern, Radiance, lantern-server-manager and lantern-box sources are GPL-3.0 projects. Their copyright and license notices must be retained. Binary distributions must comply with GPL-3.0, including applicable corresponding-source and build-material requirements. N-VPN's icon and product name do not remove those obligations.
 
-N-VPN Lite is an independent rebrand, not an official Lantern release. See docs/LANTERN_FORK_INTEGRATION.md.
+N-VPN is an independent rebrand, not an official Lantern release. See docs/LANTERN_FORK_INTEGRATION.md.

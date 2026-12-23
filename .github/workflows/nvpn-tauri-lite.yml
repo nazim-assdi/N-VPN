@@ -89,7 +89,9 @@ jobs:
           }
       - name: Install frontend dependencies
         working-directory: tauri-lite
-        run: npm install --no-audit --no-fund
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
       - name: Verify Rust app
         working-directory: tauri-lite/src-tauri
         run: cargo check --release

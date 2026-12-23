@@ -973,5 +973,17 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             patch_nvpn_multi_profile_import(root)
             self.assertEqual(core, (core_dir / "core.go").read_text(encoding="utf-8"))
 
+
+    def test_tauri_windows_service_hook_uses_valid_shared_data_folder_and_surfaces_errors(self):
+        repo_root = Path(__file__).resolve().parents[2]
+        hook = repo_root / "tauri-lite" / "src-tauri" / "windows" / "hooks.nsh"
+        content = hook.read_text(encoding="utf-8")
+        self.assertIn("$COMMONPROGRAMDATA", content)
+        self.assertNotIn("$COMMONAPPDATA", content)
+        self.assertIn('/TIMEOUT=120000', content)
+        self.assertIn('StrCmp $0 "0" nvpn_service_install_ok', content)
+        self.assertIn('result: $0', content)
+
+
 if __name__ == "__main__":
     unittest.main()

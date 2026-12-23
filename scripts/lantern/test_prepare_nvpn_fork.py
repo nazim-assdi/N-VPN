@@ -983,6 +983,7 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
         self.assertIn('/TIMEOUT=120000', content)
         self.assertIn('StrCmp $0 "0" nvpn_service_install_ok', content)
         self.assertIn('result: $0', content)
+        self.assertNotIn("\\\\", content)
 
 
 if __name__ == "__main__":

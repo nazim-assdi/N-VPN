@@ -11,10 +11,10 @@ Proton documents downloading WireGuard configuration files from the account port
 1. Create or sign in to a free account at [Proton VPN Free](https://protonvpn.com/free-vpn).
 2. Open the [Proton account portal](https://account.protonvpn.com/) and go to **Downloads → WireGuard configuration**.
 3. Generate and download a `.conf` profile.
-4. Open N-VPN → **Add / import server profiles**.
-5. Enter a label such as `Proton Free`, paste the full text of the `.conf` file into the import field, and press **Join**.
+4. Open N-VPN → **Add / import server profiles** (Flutter) or **Servers → Add server** (Tauri Lite).
+5. Enter a label such as `Proton Netherlands`, paste the full text of the `.conf` file into the import field, and import it.
 
-The configuration includes a private WireGuard key. Treat the whole file as a password: do not post it in chats, issues, screenshots, or public storage. Importing the file stores a local tunnel profile in N-VPN.
+The configuration includes a private WireGuard key. Treat the whole file as a password: do not post it in chats, issues, screenshots, or public storage. Importing the file stores a local tunnel profile in N-VPN. The Flutter client and the Tauri Lite Windows client both understand this import format.
 
 **DNS limitation:** this N-VPN importer currently maps the WireGuard interface address and peer fields, but it does not apply the `DNS =` line from the provider's file. The device's existing DNS policy may therefore differ from the provider app's DNS behavior. Check DNS routing/leaks after connection and do not rely on this profile for sensitive use until verified. Keep the provider's official app available as a fallback.
 

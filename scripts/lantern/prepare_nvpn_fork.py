@@ -1366,22 +1366,22 @@ import (
 )
 
 type nvpnWireGuardPeer struct {
-	Address                     string   \`json:"address"\`
-	Port                        uint16   \`json:"port"\`
-	PublicKey                   string   \`json:"public_key"\`
-	PreSharedKey                string   \`json:"pre_shared_key,omitempty"\`
-	AllowedIPs                  []string \`json:"allowed_ips"\`
-	PersistentKeepaliveInterval int      \`json:"persistent_keepalive_interval,omitempty"\`
+	Address                     string   `json:"address"`
+	Port                        uint16   `json:"port"`
+	PublicKey                   string   `json:"public_key"`
+	PreSharedKey                string   `json:"pre_shared_key,omitempty"`
+	AllowedIPs                  []string `json:"allowed_ips"`
+	PersistentKeepaliveInterval int      `json:"persistent_keepalive_interval,omitempty"`
 }
 
 type nvpnWireGuardEndpoint struct {
-	Type       string               \`json:"type"\`
-	Tag        string               \`json:"tag"\`
-	System     bool                 \`json:"system"\`
-	MTU        int                  \`json:"mtu,omitempty"\`
-	Address    []string             \`json:"address"\`
-	PrivateKey string               \`json:"private_key"\`
-	Peers      []nvpnWireGuardPeer  \`json:"peers"\`
+	Type       string               `json:"type"`
+	Tag        string               `json:"tag"`
+	System     bool                 `json:"system"`
+	MTU        int                  `json:"mtu,omitempty"`
+	Address    []string             `json:"address"`
+	PrivateKey string               `json:"private_key"`
+	Peers      []nvpnWireGuardPeer  `json:"peers"`
 }
 
 func buildNVpnWireGuardConfig(raw string) (string, error) {
@@ -1531,7 +1531,7 @@ func buildNVpnWireGuardConfig(raw string) (string, error) {
 		MTU: mtu, Address: addresses, PrivateKey: privateKey, Peers: peers,
 	}
 	encoded, err := json.Marshal(struct {
-		Endpoints []nvpnWireGuardEndpoint \`json:"endpoints"\`
+		Endpoints []nvpnWireGuardEndpoint `json:"endpoints"`
 	}{Endpoints: []nvpnWireGuardEndpoint{endpoint}})
 	if err != nil {
 		return "", fmt.Errorf("encode WireGuard endpoint: %w", err)
@@ -1616,19 +1616,19 @@ func TestBuildNVpnWireGuardConfig(t *testing.T) {
 	}
 	var decoded struct {
 		Endpoints []struct {
-			Type       string   \`json:"type"\`
-			Tag        string   \`json:"tag"\`
-			System     bool     \`json:"system"\`
-			Address    []string \`json:"address"\`
-			PrivateKey string   \`json:"private_key"\`
+			Type       string   `json:"type"`
+			Tag        string   `json:"tag"`
+			System     bool     `json:"system"`
+			Address    []string `json:"address"`
+			PrivateKey string   `json:"private_key"`
 			Peers      []struct {
-				Address                     string   \`json:"address"\`
-				Port                        uint16   \`json:"port"\`
-				PublicKey                   string   \`json:"public_key"\`
-				AllowedIPs                  []string \`json:"allowed_ips"\`
-				PersistentKeepaliveInterval int      \`json:"persistent_keepalive_interval"\`
-			} \`json:"peers"\`
-		} \`json:"endpoints"\`
+				Address                     string   `json:"address"`
+				Port                        uint16   `json:"port"`
+				PublicKey                   string   `json:"public_key"`
+				AllowedIPs                  []string `json:"allowed_ips"`
+				PersistentKeepaliveInterval int      `json:"persistent_keepalive_interval"`
+			} `json:"peers"`
+		} `json:"endpoints"`
 	}
 	if err := json.Unmarshal([]byte(config), &decoded); err != nil {
 		t.Fatal(err)

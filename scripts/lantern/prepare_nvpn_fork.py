@@ -758,7 +758,6 @@ def patch_nvpn_dashboard_ui(lantern: Path) -> None:
 
     imports = [
         "import 'package:lantern/core/models/lantern_status.dart';",
-        "import 'package:lantern/features/private_server/join_private_server.dart';",
         "import 'package:lantern/features/vpn/provider/available_servers_notifier.dart';",
         "import 'package:lantern/features/vpn/provider/vpn_notifier.dart';",
     ]

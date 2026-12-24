@@ -1742,7 +1742,7 @@ func TestLanternCoreImportsWireGuardConfigThroughJSONImporter(t *testing.T) {
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.shield_rounded, color: Color(0xFF6D5CE7), size: 30),
                     title: Text('Proton VPN Free'),
-                    subtitle: Text('Unlimited data • 10 free countries • export a WireGuard .conf and paste its full text above.'),
+                    subtitle: Text('No data cap • 10 free countries • export a WireGuard .conf from your Proton account and paste the full text above.'),
                     trailing: TextButton(
                       onPressed: () async {
                         await launchUrl(Uri.parse('https://protonvpn.com/free-vpn'), mode: LaunchMode.externalApplication);
@@ -1755,7 +1755,7 @@ func TestLanternCoreImportsWireGuardConfigThroughJSONImporter(t *testing.T) {
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.public_rounded, color: Color(0xFF2D8C68), size: 30),
                     title: Text('Windscribe Free'),
-                    subtitle: Text('10 GB/month with a confirmed email • 10 countries • use the official app; manual config export is paid-only.'),
+                    subtitle: Text('10 GB/month with confirmed email (2 GB without) • 10 countries • use Windscribe app; custom config export is paid-only.'),
                     trailing: TextButton(
                       onPressed: () async {
                         await launchUrl(Uri.parse('https://windscribe.com/features/use-for-free'), mode: LaunchMode.externalApplication);
@@ -1768,7 +1768,7 @@ func TestLanternCoreImportsWireGuardConfigThroughJSONImporter(t *testing.T) {
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.vpn_lock_rounded, color: Color(0xFF2878B9), size: 30),
                     title: Text('PrivadoVPN Free'),
-                    subtitle: Text('10 GB every 30 days • free app for multiple devices • manual configuration export is Premium-only.'),
+                    subtitle: Text('10 GB full-speed data every 30 days • use PrivadoVPN app; manual config export is Premium-only.'),
                     trailing: TextButton(
                       onPressed: () async {
                         await launchUrl(Uri.parse('https://www.privadovpn.com/freevpn/'), mode: LaunchMode.externalApplication);
@@ -1781,7 +1781,7 @@ func TestLanternCoreImportsWireGuardConfigThroughJSONImporter(t *testing.T) {
                     contentPadding: EdgeInsets.zero,
                     leading: Icon(Icons.lock_rounded, color: Color(0xFFCC8738), size: 30),
                     title: Text('hide.me Free'),
-                    subtitle: Text('Unlimited data • 7 free locations • use the official app; static WireGuard configuration is Premium-only.'),
+                    subtitle: Text('Unlimited data • one device • use hide.me app; static WireGuard configuration is Premium-only.'),
                     trailing: TextButton(
                       onPressed: () async {
                         await launchUrl(Uri.parse('https://hide.me/en/'), mode: LaunchMode.externalApplication);
@@ -1791,7 +1791,7 @@ func TestLanternCoreImportsWireGuardConfigThroughJSONImporter(t *testing.T) {
                   ),
                   SizedBox(height: 6),
                   Text(
-                    'Only compatible imported profiles appear in N-VPN locations. Other providers must stay connected in their own app until they officially allow third-party configuration export.',
+                    'Only imported profiles appear in N-VPN locations. Windscribe, PrivadoVPN and hide.me free plans must be used in their own apps. The DNS line in a WireGuard .conf is not imported by this build; verify DNS settings before sensitive use.',
                     style: textTheme.bodySmall,
                   ),
                 ],

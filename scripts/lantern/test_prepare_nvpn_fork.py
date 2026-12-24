@@ -21,6 +21,7 @@ from prepare_nvpn_fork import (
     patch_android_always_on,
     patch_nvpn_lite_ui,
     patch_nvpn_dashboard_ui,
+    patch_nvpn_free_provider_plans,
     patch_nvpn_multi_profile_import,
     patch_nvpn_theme,
 )
@@ -935,6 +936,68 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             self.assertEqual(home.count("return Scaffold("), 1)
             self.assertIn("0xFF062A3B", colors)
 
+
+
+    def test_free_provider_directory_and_wireguard_config_import_are_added(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "lantern"
+            core_dir = root / "lantern-core"
+            core_dir.mkdir(parents=True)
+            (core_dir / "core.go").write_text(
+                "package lanterncore\n"
+                "type LanternCore struct {\n"
+                "    serverImporter serverURLImporter\n"
+                "}\n"
+                "func initCore() {\n"
+                "    lc.serverImporter = client\n"
+                "}\n"
+                "type serverURLImporter interface {\n"
+                "    AddServersByURL(context.Context, []string, bool) ([]string, error)\n"
+                "}\n"
+                "func (lc *LanternCore) AddServersByURL(urls string, _ bool) ([]byte, error) {\n"
+                "    urls = strings.ReplaceAll(urls, \"\\r\\n\", \"\\n\")\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            join = root / "lib" / "features" / "private_server" / "join_private_server.dart"
+            join.parent.mkdir(parents=True)
+            join.write_text(
+                "import 'package:material_ui/material_ui.dart';\n"
+                "helperText: 'Paste one compatible tunnel link per line to add multiple locations.',\n"
+                "            ),\n"
+                "          ],\n"
+                "        ),\n"
+                "      ),\n"
+                "    );\n"
+                "  }\n\n"
+                "  void showTrustDialog() {}\n"
+                "  Future<void> onJoinServer(String urls, String serverName) async {\n"
+                "    urls = urls.trim();\n"
+                "    final uri = Uri.tryParse(urls);\n"
+                "  }\n",
+                encoding="utf-8",
+            )
+
+            patch_nvpn_free_provider_plans(root)
+
+            core = (core_dir / "core.go").read_text(encoding="utf-8")
+            self.assertIn("serverJSONImporter serverJSONImporter", core)
+            self.assertIn("lc.serverJSONImporter = client", core)
+            self.assertIn("buildNVpnWireGuardConfig(urls)", core)
+            helper = (core_dir / "nvpn_wireguard_import.go").read_text(encoding="utf-8")
+            self.assertIn('Type: "wireguard"', helper)
+            self.assertIn("validateNVpnWireGuardKey", helper)
+            self.assertTrue((core_dir / "nvpn_wireguard_import_test.go").is_file())
+
+            ui = join.read_text(encoding="utf-8")
+            self.assertIn("package:url_launcher/url_launcher.dart", ui)
+            self.assertIn("Free VPN providers", ui)
+            self.assertIn("Proton VPN Free", ui)
+            self.assertIn("Windscribe Free", ui)
+            self.assertIn("PrivadoVPN Free", ui)
+            self.assertIn("hide.me Free", ui)
+            self.assertIn("urls.contains('[Interface]')", ui)
+            self.assertIn("# N-VPN-Name:", ui)
 
     def test_multi_profile_import_and_unlocated_nodes_remain_selectable(self):
         with tempfile.TemporaryDirectory() as tmp:

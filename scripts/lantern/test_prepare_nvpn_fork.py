@@ -20,6 +20,7 @@ from prepare_nvpn_fork import (
     patch_android_lite_build,
     patch_android_always_on,
     patch_nvpn_lite_ui,
+    patch_nvpn_dashboard_ui,
     patch_nvpn_multi_profile_import,
     patch_nvpn_theme,
 )
@@ -749,6 +750,40 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             self.assertIn("AppBuildInfo.enablePayments && isUserFree", account_text)
 
 
+
+
+    def test_nvpn_dashboard_replaces_legacy_tab_with_real_profile_ui(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "lantern"
+            home = root / "lib" / "features" / "home"
+            vpn_tab = home / "vpn_tab.dart"
+            vpn_tab.parent.mkdir(parents=True)
+            vpn_tab.write_text(
+                "import 'package:lantern/features/vpn/provider/server_location_notifier.dart';\\n"
+                "import '../../core/common/common.dart';\\n"
+                "class VpnTab extends ConsumerWidget {}\\n"
+                "class _SettingCard extends ConsumerWidget {}\\n",
+                encoding="utf-8",
+            )
+            (home / "home.dart").write_text(
+                "class Home {}\\n        actions: const <Widget>[],\\n",
+                encoding="utf-8",
+            )
+
+            patch_nvpn_dashboard_ui(root)
+
+            dashboard = vpn_tab.read_text(encoding="utf-8")
+            self.assertIn("N-VPN", dashboard)
+            self.assertIn("SECURE CONNECTION", dashboard)
+            self.assertIn("VPNSwitch()", dashboard)
+            self.assertIn("availableServersProvider", dashboard)
+            self.assertIn("Your locations", dashboard)
+            self.assertIn("Add / import server profiles", dashboard)
+            self.assertIn("JoinPrivateServer()", dashboard)
+            self.assertIn("VPNStatus.connected", dashboard)
+            self.assertNotIn("ProBanner", dashboard)
+            self.assertIn("server_location_notifier.dart", dashboard)
+            self.assertIn("available_servers_notifier.dart", dashboard)
 
     def test_nvpn_private_server_ui_and_theme_are_applied(self):
         with tempfile.TemporaryDirectory() as tmp:

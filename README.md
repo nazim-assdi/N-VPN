@@ -46,7 +46,7 @@ Download the installable packages from the corresponding successful Actions run.
 
 ## Free VPN providers
 
-The Lantern-derived Flutter client has a **Free VPN providers** directory. Proton VPN Free supports importing a standard WireGuard `.conf` into N-VPN; see [the setup and DNS limitation guide](docs/FREE_VPN_PROVIDERS.md). Windscribe Free, PrivadoVPN Free and hide.me Free are shown as external-app shortcuts because their current free tiers do not provide the static manual profiles needed for direct N-VPN import.
+The Lantern-derived Flutter client and the Windows Tauri Lite client both have a **Free VPN providers** directory. Proton VPN Free supports importing a standard WireGuard `.conf` into N-VPN; see [the setup and DNS limitation guide](docs/FREE_VPN_PROVIDERS.md). Windscribe Free, PrivadoVPN Free and hide.me Free are shown as external-app/provider shortcuts because their current free tiers do not provide the static manual profiles needed for direct N-VPN import.
 
 ## Android Always-on
 

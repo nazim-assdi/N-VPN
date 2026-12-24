@@ -114,6 +114,16 @@ func addURLs(ctx context.Context, client *ipc.Client, urls []string) (map[string
 		if value := strings.TrimSpace(url); value != "" { clean = append(clean, value) }
 	}
 	if len(clean) == 0 || len(clean) > 100 { return nil, fmt.Errorf("add between 1 and 100 supported server links") }
+	for _, value := range clean {
+		if strings.Contains(strings.ToLower(value), "[interface]") {
+			if len(clean) != 1 { return nil, fmt.Errorf("import a WireGuard .conf by itself, not mixed with URL links") }
+			config, err := parseWireGuardProfile(value)
+			if err != nil { return nil, err }
+			added, err := client.AddServersByJSON(ctx, config)
+			if err != nil { return nil, fmt.Errorf("import WireGuard profile: %w", err) }
+			return map[string]any{"added": added}, nil
+		}
+	}
 	added, err := client.AddServersByURL(ctx, clean, false)
 	if err != nil { return nil, err }
 	return map[string]any{"added": added}, nil

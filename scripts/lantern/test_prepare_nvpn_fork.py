@@ -952,7 +952,7 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
                 "    lc.serverImporter = client\n"
                 "}\n"
                 "type serverURLImporter interface {\n"
-                "\\tAddServersByURL(context.Context, []string, bool) ([]string, error)\n"
+                "\tAddServersByURL(context.Context, []string, bool) ([]string, error)\n"
                 "}\n"
                 "func (lc *LanternCore) AddServersByURL(urls string, _ bool) ([]byte, error) {\n"
                 "\turls = strings.ReplaceAll(urls, \"\\r\\n\", \"\\n\")\n"

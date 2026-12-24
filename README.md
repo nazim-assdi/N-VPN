@@ -44,6 +44,10 @@ Open **Actions → N-VPN native client** and run the workflow. It builds the ARM
 
 Download the installable packages from the corresponding successful Actions run. Passing source-overlay tests is not the same as testing a live VPN connection.
 
+## Free VPN providers
+
+The Lantern-derived Flutter client has a **Free VPN providers** directory. Proton VPN Free supports importing a standard WireGuard `.conf` into N-VPN; see [the setup and DNS limitation guide](docs/FREE_VPN_PROVIDERS.md). Windscribe Free, PrivadoVPN Free and hide.me Free are shown as external-app shortcuts because their current free tiers do not provide the static manual profiles needed for direct N-VPN import.
+
 ## Android Always-on
 
 Install N-VPN, launch it and grant Android's VPN permission. Then open **Android Settings → Network/Connections → VPN → N-VPN** and enable **Always-on VPN**. For stricter fail-closed behavior, optionally enable **Block connections without VPN**. Android may block ordinary network access while the VPN is unavailable, so test this setting on the networks you use.

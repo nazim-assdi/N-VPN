@@ -1328,7 +1328,7 @@ type serverJSONImporter interface {
     elif "type serverJSONImporter interface" not in contents:
         raise PrepareError(f"Cannot add N-VPN JSON importer interface: {core}")
 
-    detect_marker = '\turls = strings.ReplaceAll(urls, "\\\\r\\\\n", "\\\\n")\n'
+    detect_marker = '\turls = strings.ReplaceAll(urls, "\\r\\n", "\\n")\n'
     detect_code = """	if strings.Contains(strings.ToLower(urls), "[interface]") {
 		if lc.serverJSONImporter == nil {
 			return nil, fmt.Errorf("this N-VPN build cannot import WireGuard profiles")

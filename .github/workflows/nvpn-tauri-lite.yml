@@ -75,7 +75,9 @@ jobs:
           go build -trimpath -tags $tags -ldflags '-s -w' -o '../../tauri-lite/src-tauri/binaries/nvpnd.exe' ./cmd/lanternd
           if ($LASTEXITCODE -ne 0) { throw 'Radiance daemon build failed' }
           New-Item -ItemType Directory -Force -Path 'cmd/nvpnctl' | Out-Null
-          Copy-Item '../../tauri-lite/go/main.go' 'cmd/nvpnctl/main.go' -Force
+          Copy-Item '../../tauri-lite/go/*.go' 'cmd/nvpnctl/' -Force
+          go test -tags $tags ./cmd/nvpnctl -count=1
+          if ($LASTEXITCODE -ne 0) { throw 'Tauri WireGuard profile parser tests failed' }
           go build -trimpath -tags $tags -ldflags '-s -w' -o '../../tauri-lite/src-tauri/binaries/nvpnctl.exe' ./cmd/nvpnctl
           if ($LASTEXITCODE -ne 0) { throw 'N-VPN IPC bridge build failed' }
           Pop-Location

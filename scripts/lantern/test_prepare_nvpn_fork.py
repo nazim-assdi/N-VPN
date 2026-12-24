@@ -955,7 +955,7 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
                 "    AddServersByURL(context.Context, []string, bool) ([]string, error)\n"
                 "}\n"
                 "func (lc *LanternCore) AddServersByURL(urls string, _ bool) ([]byte, error) {\n"
-                "    urls = strings.ReplaceAll(urls, \"\\r\\n\", \"\\n\")\n"
+                "\turls = strings.ReplaceAll(urls, \"\\r\\n\", \"\\n\")\n"
                 "}\n",
                 encoding="utf-8",
             )

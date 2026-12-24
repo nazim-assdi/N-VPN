@@ -9,14 +9,21 @@ and a Tauri 2 / Rust shell while retaining the pinned Go/Radiance network core.
 - Rust commands launch nvpnctl with JSON requests over stdin. Server URLs are
   not passed as process command-line arguments.
 - nvpnctl uses the pinned Radiance IPC client to call the local Windows
-  named-pipe API.
+  named-pipe API. The bridge converts imported WireGuard `.conf` values to a
+  sing-box WireGuard endpoint and sends it through Radiance's JSON importer.
 - nvpnd is built from the same pinned Radiance source and installed as the
   NVpnSvc Windows service by the NSIS installer hook.
 - The interface displays the actual engine status and does not simulate
   connected state.
 
 Supported UI operations are status, server list, connect, disconnect, import
-supported profile URLs and remove a profile.
+supported profile URLs, import a standard WireGuard `.conf` file, remove a
+profile and open the free-provider directory in the system browser.
+
+The provider directory distinguishes profiles that can be imported directly
+(Proton VPN Free WireGuard) from plans that must run in their own official app
+(Windscribe Free, PrivadoVPN Free and hide.me Free). The N-VPN client does not
+combine another app's tunnel or unlock provider subscriptions.
 
 ## Build
 

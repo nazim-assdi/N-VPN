@@ -1297,6 +1297,545 @@ def patch_nvpn_dashboard_ui(lantern: Path) -> None:
     home.write_text(home_text, encoding="utf-8")
 
 
+
+def patch_nvpn_free_provider_plans(lantern: Path) -> None:
+    """Add free-provider shortcuts and import standard WireGuard .conf profiles."""
+    core = lantern / "lantern-core" / "core.go"
+    contents = core.read_text(encoding="utf-8")
+    field = "serverImporter serverURLImporter\n"
+    if field not in contents:
+        raise PrepareError(f"Cannot add N-VPN JSON importer field: {core}")
+    if "serverJSONImporter serverJSONImporter" not in contents:
+        contents = contents.replace(field, field + "\tserverJSONImporter serverJSONImporter\n", 1)
+
+    assignment = "lc.serverImporter = client\n"
+    if assignment not in contents:
+        raise PrepareError(f"Cannot wire N-VPN JSON importer: {core}")
+    if "lc.serverJSONImporter = client" not in contents:
+        contents = contents.replace(assignment, assignment + "\tlc.serverJSONImporter = client\n", 1)
+
+    importer_interface = """type serverURLImporter interface {
+	AddServersByURL(context.Context, []string, bool) ([]string, error)
+}
+"""
+    json_interface = importer_interface + """
+type serverJSONImporter interface {
+	AddServersByJSON(context.Context, string) ([]string, error)
+}
+"""
+    if importer_interface in contents:
+        contents = contents.replace(importer_interface, json_interface, 1)
+    elif "type serverJSONImporter interface" not in contents:
+        raise PrepareError(f"Cannot add N-VPN JSON importer interface: {core}")
+
+    detect_marker = '\turls = strings.ReplaceAll(urls, "\\\\r\\\\n", "\\\\n")\n'
+    detect_code = """	if strings.Contains(strings.ToLower(urls), "[interface]") {
+		if lc.serverJSONImporter == nil {
+			return nil, fmt.Errorf("this N-VPN build cannot import WireGuard profiles")
+		}
+		config, err := buildNVpnWireGuardConfig(urls)
+		if err != nil {
+			return nil, err
+		}
+		tags, err := lc.serverJSONImporter.AddServersByJSON(lc.ctx, config)
+		if err != nil {
+			return nil, fmt.Errorf("failed to import WireGuard profile: %w", err)
+		}
+		return json.Marshal(tags)
+	}
+
+"""
+    if detect_code.strip() not in contents:
+        if detect_marker not in contents:
+            raise PrepareError(f"Cannot add WireGuard config detection to {core}")
+        contents = contents.replace(detect_marker, detect_code + detect_marker, 1)
+    core.write_text(contents, encoding="utf-8")
+
+    helper = lantern / "lantern-core" / "nvpn_wireguard_import.go"
+    helper.write_text(r'''package lanterncore
+
+import (
+	"bufio"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/netip"
+	"strconv"
+	"strings"
+)
+
+type nvpnWireGuardPeer struct {
+	Address                     string   \`json:"address"\`
+	Port                        uint16   \`json:"port"\`
+	PublicKey                   string   \`json:"public_key"\`
+	PreSharedKey                string   \`json:"pre_shared_key,omitempty"\`
+	AllowedIPs                  []string \`json:"allowed_ips"\`
+	PersistentKeepaliveInterval int      \`json:"persistent_keepalive_interval,omitempty"\`
+}
+
+type nvpnWireGuardEndpoint struct {
+	Type       string               \`json:"type"\`
+	Tag        string               \`json:"tag"\`
+	System     bool                 \`json:"system"\`
+	MTU        int                  \`json:"mtu,omitempty"\`
+	Address    []string             \`json:"address"\`
+	PrivateKey string               \`json:"private_key"\`
+	Peers      []nvpnWireGuardPeer  \`json:"peers"\`
+}
+
+func buildNVpnWireGuardConfig(raw string) (string, error) {
+	interfaceValues := make(map[string]string)
+	peerValues := make([]map[string]string, 0, 1)
+	section := ""
+	nickname := ""
+	scanner := bufio.NewScanner(strings.NewReader(raw))
+	scanner.Buffer(make([]byte, 4096), 1024*1024)
+
+	for lineNo := 1; scanner.Scan(); lineNo++ {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" {
+			continue
+		}
+		if strings.HasPrefix(line, "#") || strings.HasPrefix(line, ";") {
+			const namePrefix = "# N-VPN-Name:"
+			if strings.HasPrefix(strings.ToLower(line), strings.ToLower(namePrefix)) {
+				nickname = strings.TrimSpace(line[len(namePrefix):])
+			}
+			continue
+		}
+		if strings.HasPrefix(line, "[") && strings.HasSuffix(line, "]") {
+			section = strings.ToLower(strings.TrimSpace(line[1 : len(line)-1]))
+			switch section {
+			case "interface":
+				if len(interfaceValues) > 0 {
+					return "", fmt.Errorf("WireGuard config has more than one [Interface] section")
+				}
+			case "peer":
+				peerValues = append(peerValues, make(map[string]string))
+			default:
+				return "", fmt.Errorf("unsupported WireGuard section %q on line %d", section, lineNo)
+			}
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok || section == "" {
+			return "", fmt.Errorf("invalid WireGuard directive on line %d", lineNo)
+		}
+		key = strings.ToLower(strings.TrimSpace(key))
+		value = strings.TrimSpace(value)
+		var destination map[string]string
+		switch section {
+		case "interface":
+			destination = interfaceValues
+		case "peer":
+			if len(peerValues) == 0 {
+				return "", fmt.Errorf("WireGuard peer is missing on line %d", lineNo)
+			}
+			destination = peerValues[len(peerValues)-1]
+		}
+		if _, exists := destination[key]; exists {
+			return "", fmt.Errorf("duplicate WireGuard setting %q on line %d", key, lineNo)
+		}
+		destination[key] = value
+	}
+	if err := scanner.Err(); err != nil {
+		return "", fmt.Errorf("read WireGuard config: %w", err)
+	}
+	if len(interfaceValues) == 0 {
+		return "", fmt.Errorf("WireGuard config is missing [Interface]")
+	}
+
+	privateKey := interfaceValues["privatekey"]
+	if err := validateNVpnWireGuardKey("PrivateKey", privateKey); err != nil {
+		return "", err
+	}
+	addresses := splitNVpnWireGuardList(interfaceValues["address"])
+	if len(addresses) == 0 {
+		return "", fmt.Errorf("WireGuard config is missing Interface Address")
+	}
+	for _, address := range addresses {
+		if _, err := netip.ParsePrefix(address); err != nil {
+			return "", fmt.Errorf("invalid WireGuard interface address %q: %w", address, err)
+		}
+	}
+
+	mtu := 0
+	if rawMTU := interfaceValues["mtu"]; rawMTU != "" {
+		value, err := strconv.Atoi(rawMTU)
+		if err != nil || value < 576 || value > 9000 {
+			return "", fmt.Errorf("invalid WireGuard MTU %q", rawMTU)
+		}
+		mtu = value
+	}
+
+	if len(peerValues) == 0 {
+		return "", fmt.Errorf("WireGuard config is missing [Peer]")
+	}
+	peers := make([]nvpnWireGuardPeer, 0, len(peerValues))
+	hostParts := make([]string, 0, len(peerValues))
+	for index, values := range peerValues {
+		publicKey := values["publickey"]
+		if err := validateNVpnWireGuardKey(fmt.Sprintf("Peer %d PublicKey", index+1), publicKey); err != nil {
+			return "", err
+		}
+		endpoint := values["endpoint"]
+		host, portText, err := net.SplitHostPort(endpoint)
+		if err != nil || strings.TrimSpace(host) == "" {
+			return "", fmt.Errorf("invalid WireGuard Peer %d Endpoint %q", index+1, endpoint)
+		}
+		port, err := strconv.Atoi(portText)
+		if err != nil || port < 1 || port > 65535 {
+			return "", fmt.Errorf("invalid WireGuard Peer %d endpoint port %q", index+1, portText)
+		}
+		allowedIPs := splitNVpnWireGuardList(values["allowedips"])
+		if len(allowedIPs) == 0 {
+			return "", fmt.Errorf("WireGuard Peer %d is missing AllowedIPs", index+1)
+		}
+		for _, prefix := range allowedIPs {
+			if _, err := netip.ParsePrefix(prefix); err != nil {
+				return "", fmt.Errorf("invalid WireGuard Peer %d AllowedIP %q: %w", index+1, prefix, err)
+			}
+		}
+		preSharedKey := values["presharedkey"]
+		if preSharedKey != "" {
+			if err := validateNVpnWireGuardKey(fmt.Sprintf("Peer %d PresharedKey", index+1), preSharedKey); err != nil {
+				return "", err
+			}
+		}
+		keepalive := 0
+		if rawKeepalive := values["persistentkeepalive"]; rawKeepalive != "" {
+			keepalive, err = strconv.Atoi(rawKeepalive)
+			if err != nil || keepalive < 0 || keepalive > 65535 {
+				return "", fmt.Errorf("invalid WireGuard Peer %d PersistentKeepalive %q", index+1, rawKeepalive)
+			}
+		}
+		peers = append(peers, nvpnWireGuardPeer{
+			Address: host, Port: uint16(port), PublicKey: publicKey,
+			PreSharedKey: preSharedKey, AllowedIPs: allowedIPs,
+			PersistentKeepaliveInterval: keepalive,
+		})
+		hostParts = append(hostParts, strings.ToLower(host))
+	}
+
+	name := nickname
+	if name == "" {
+		name = hostParts[0]
+	}
+	tag := "nvpn-wg-" + nvpnWireGuardSlug(name) + "-" + nvpnWireGuardSlug(hostParts[0])
+	if len(tag) > 63 {
+		tag = strings.TrimRight(tag[:63], "-")
+	}
+	endpoint := nvpnWireGuardEndpoint{
+		Type: "wireguard", Tag: tag, System: false,
+		MTU: mtu, Address: addresses, PrivateKey: privateKey, Peers: peers,
+	}
+	encoded, err := json.Marshal(struct {
+		Endpoints []nvpnWireGuardEndpoint \`json:"endpoints"\`
+	}{Endpoints: []nvpnWireGuardEndpoint{endpoint}})
+	if err != nil {
+		return "", fmt.Errorf("encode WireGuard endpoint: %w", err)
+	}
+	return string(encoded), nil
+}
+
+func splitNVpnWireGuardList(raw string) []string {
+	seen := make(map[string]struct{})
+	result := make([]string, 0)
+	for _, item := range strings.Split(raw, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		if _, exists := seen[item]; exists {
+			continue
+		}
+		seen[item] = struct{}{}
+		result = append(result, item)
+	}
+	return result
+}
+
+func validateNVpnWireGuardKey(label, raw string) error {
+	if raw == "" {
+		return fmt.Errorf("WireGuard config is missing %s", label)
+	}
+	decoded, err := base64.StdEncoding.DecodeString(raw)
+	if err != nil || len(decoded) != 32 {
+		return fmt.Errorf("invalid WireGuard %s", label)
+	}
+	return nil
+}
+
+func nvpnWireGuardSlug(value string) string {
+	var out strings.Builder
+	lastDash := false
+	for _, r := range strings.ToLower(value) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			out.WriteRune(r)
+			lastDash = false
+		} else if !lastDash && out.Len() > 0 {
+			out.WriteByte('-')
+			lastDash = true
+		}
+	}
+	return strings.Trim(out.String(), "-")
+}
+''', encoding="utf-8")
+
+    go_test = lantern / "lantern-core" / "nvpn_wireguard_import_test.go"
+    go_test.write_text(r'''package lanterncore
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+type nvpnJSONImporterFunc func(context.Context, string) ([]string, error)
+
+func (f nvpnJSONImporterFunc) AddServersByJSON(ctx context.Context, config string) ([]string, error) {
+	return f(ctx, config)
+}
+
+func TestBuildNVpnWireGuardConfig(t *testing.T) {
+	raw := "# N-VPN-Name: Proton Netherlands\n" +
+		"[Interface]\n" +
+		"PrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n" +
+		"Address = 10.2.0.2/32, fd00::2/128\n" +
+		"DNS = 10.2.0.1\n\n" +
+		"[Peer]\n" +
+		"PublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\n" +
+		"Endpoint = nl-free.example.net:51820\n" +
+		"AllowedIPs = 0.0.0.0/0, ::/0\n" +
+		"PersistentKeepalive = 25\n"
+	config, err := buildNVpnWireGuardConfig(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded struct {
+		Endpoints []struct {
+			Type       string   \`json:"type"\`
+			Tag        string   \`json:"tag"\`
+			System     bool     \`json:"system"\`
+			Address    []string \`json:"address"\`
+			PrivateKey string   \`json:"private_key"\`
+			Peers      []struct {
+				Address                     string   \`json:"address"\`
+				Port                        uint16   \`json:"port"\`
+				PublicKey                   string   \`json:"public_key"\`
+				AllowedIPs                  []string \`json:"allowed_ips"\`
+				PersistentKeepaliveInterval int      \`json:"persistent_keepalive_interval"\`
+			} \`json:"peers"\`
+		} \`json:"endpoints"\`
+	}
+	if err := json.Unmarshal([]byte(config), &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if len(decoded.Endpoints) != 1 {
+		t.Fatalf("endpoints = %d, want 1", len(decoded.Endpoints))
+	}
+	endpoint := decoded.Endpoints[0]
+	if endpoint.Type != "wireguard" || endpoint.System {
+		t.Fatalf("unexpected endpoint type/system: %q/%v", endpoint.Type, endpoint.System)
+	}
+	if !strings.Contains(endpoint.Tag, "proton-netherlands") {
+		t.Fatalf("tag %q does not include the supplied nickname", endpoint.Tag)
+	}
+	if len(endpoint.Address) != 2 || len(endpoint.Peers) != 1 {
+		t.Fatalf("unexpected address/peer counts: %d/%d", len(endpoint.Address), len(endpoint.Peers))
+	}
+	if endpoint.Peers[0].Address != "nl-free.example.net" ||
+		endpoint.Peers[0].Port != 51820 ||
+		endpoint.Peers[0].PersistentKeepaliveInterval != 25 {
+		t.Fatalf("peer was not mapped correctly: %+v", endpoint.Peers[0])
+	}
+}
+
+func TestBuildNVpnWireGuardConfigRejectsInvalidValues(t *testing.T) {
+	tests := []struct {
+		name string
+		raw  string
+	}{
+		{"missing interface", "[Peer]\nPublicKey = key\n"},
+		{"missing private key", "[Interface]\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nEndpoint = host:51820\nAllowedIPs = 0.0.0.0/0\n"},
+		{"invalid endpoint port", "[Interface]\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nAddress = 10.0.0.2/32\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nEndpoint = host:bad\nAllowedIPs = 0.0.0.0/0\n"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := buildNVpnWireGuardConfig(test.raw); err == nil {
+				t.Fatal("expected invalid config to be rejected")
+			}
+		})
+	}
+}
+
+func TestLanternCoreImportsWireGuardConfigThroughJSONImporter(t *testing.T) {
+	ctx := context.Background()
+	var received string
+	lc := &LanternCore{
+		ctx: ctx,
+		serverJSONImporter: nvpnJSONImporterFunc(func(gotCtx context.Context, config string) ([]string, error) {
+			if gotCtx != ctx {
+				t.Fatal("JSON importer received an unexpected context")
+			}
+			received = config
+			return []string{"nvpn-wg-proton-netherlands-nl-free-example-net"}, nil
+		}),
+	}
+	raw := "# N-VPN-Name: Proton Netherlands\n" +
+		"[Interface]\n" +
+		"PrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n" +
+		"Address = 10.2.0.2/32\n" +
+		"[Peer]\n" +
+		"PublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\n" +
+		"Endpoint = nl-free.example.net:51820\n" +
+		"AllowedIPs = 0.0.0.0/0, ::/0\n"
+	result, err := lc.AddServersByURL(raw, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tags []string
+	if err := json.Unmarshal(result, &tags); err != nil {
+		t.Fatal(err)
+	}
+	if len(tags) != 1 || !strings.Contains(tags[0], "proton-netherlands") {
+		t.Fatalf("unexpected added tags: %v", tags)
+	}
+	if !strings.Contains(received, "\"type\":\"wireguard\"") {
+		t.Fatal("sing-box WireGuard endpoint JSON was not sent to Radiance")
+	}
+}
+''', encoding="utf-8")
+
+    join = lantern / "lib" / "features" / "private_server" / "join_private_server.dart"
+    contents = join.read_text(encoding="utf-8")
+    if "package:url_launcher/url_launcher.dart" not in contents:
+        contents = contents.replace(
+            "import 'package:material_ui/material_ui.dart';",
+            "import 'package:material_ui/material_ui.dart';\nimport 'package:url_launcher/url_launcher.dart';",
+            1,
+        )
+    old_helper = "helperText: 'Paste one compatible tunnel link per line to add multiple locations.',"
+    new_helper = ("helperText: 'Paste one compatible tunnel link per line, or paste the full "
+                  "WireGuard .conf text. Proton VPN Free supports WireGuard export.',")
+    if old_helper in contents:
+        contents = contents.replace(old_helper, new_helper, 1)
+    elif new_helper not in contents:
+        raise PrepareError(f"Could not update N-VPN provider import instructions: {join}")
+
+    provider_card = """            SizedBox(height: 16),
+            AppCard(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Free VPN providers', style: textTheme.titleMedium),
+                  SizedBox(height: 6),
+                  Text(
+                    'Create your own free account with the provider. N-VPN never asks for or stores provider passwords.',
+                    style: textTheme.bodySmall,
+                  ),
+                  SizedBox(height: 12),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.shield_rounded, color: Color(0xFF6D5CE7), size: 30),
+                    title: Text('Proton VPN Free'),
+                    subtitle: Text('Unlimited data • 10 free countries • export a WireGuard .conf and paste its full text above.'),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        await launchUrl(Uri.parse('https://protonvpn.com/free-vpn'), mode: LaunchMode.externalApplication);
+                      },
+                      child: Text('Open'),
+                    ),
+                  ),
+                  Divider(height: 1),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.public_rounded, color: Color(0xFF2D8C68), size: 30),
+                    title: Text('Windscribe Free'),
+                    subtitle: Text('10 GB/month with a confirmed email • 10 countries • use the official app; manual config export is paid-only.'),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        await launchUrl(Uri.parse('https://windscribe.com/features/use-for-free'), mode: LaunchMode.externalApplication);
+                      },
+                      child: Text('Open'),
+                    ),
+                  ),
+                  Divider(height: 1),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.vpn_lock_rounded, color: Color(0xFF2878B9), size: 30),
+                    title: Text('PrivadoVPN Free'),
+                    subtitle: Text('10 GB every 30 days • free app for multiple devices • manual configuration export is Premium-only.'),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        await launchUrl(Uri.parse('https://www.privadovpn.com/freevpn/'), mode: LaunchMode.externalApplication);
+                      },
+                      child: Text('Open'),
+                    ),
+                  ),
+                  Divider(height: 1),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.lock_rounded, color: Color(0xFFCC8738), size: 30),
+                    title: Text('hide.me Free'),
+                    subtitle: Text('Unlimited data • 7 free locations • use the official app; static WireGuard configuration is Premium-only.'),
+                    trailing: TextButton(
+                      onPressed: () async {
+                        await launchUrl(Uri.parse('https://hide.me/en/'), mode: LaunchMode.externalApplication);
+                      },
+                      child: Text('Open'),
+                    ),
+                  ),
+                  SizedBox(height: 6),
+                  Text(
+                    'Only compatible imported profiles appear in N-VPN locations. Other providers must stay connected in their own app until they officially allow third-party configuration export.',
+                    style: textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+"""
+    marker = """            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void showTrustDialog()"""
+    if provider_card.strip() not in contents:
+        if marker not in contents:
+            raise PrepareError(f"Could not insert free VPN provider directory in {join}")
+        contents = contents.replace(
+            marker,
+            """            ),
+""" + provider_card + """          ],
+        ),
+      ),
+    );
+  }
+
+  void showTrustDialog()""",
+            1,
+        )
+
+    old_name = "    urls = urls.trim();\n    final uri = Uri.tryParse(urls);"
+    new_name = """    urls = urls.trim();
+    if (urls.contains('[Interface]') && serverName.trim().isNotEmpty) {
+      urls = '# N-VPN-Name: ' + serverName.trim() + '\\n' + urls;
+    }
+    final uri = Uri.tryParse(urls);"""
+    if old_name in contents:
+        contents = contents.replace(old_name, new_name, 1)
+    elif new_name not in contents:
+        raise PrepareError(f"Could not attach the profile nickname to WireGuard import: {join}")
+    join.write_text(contents, encoding="utf-8")
+
+
+
 def patch_localized_branding(lantern: Path) -> None:
     """Replace Lantern product text in translated UI strings, not source keys."""
     locale_dir = lantern / "assets" / "locales"
@@ -1905,6 +2444,7 @@ def prepare(root: Path, check_only: bool = False) -> None:
     patch_nvpn_lite_ui(lantern)
     patch_nvpn_dashboard_ui(lantern)
     patch_nvpn_multi_profile_import(lantern)
+    patch_nvpn_free_provider_plans(lantern)
     patch_localized_branding(lantern)
     patch_nvpn_theme(lantern)
     patch_android_lite_build(lantern)

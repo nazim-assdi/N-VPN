@@ -62,7 +62,7 @@ async fn open_provider(app: AppHandle, provider: String) -> Result<(), String> {
         "hideme" => "https://hide.me/en/free-vpn",
         _ => return Err("Unknown VPN provider.".into()),
     };
-    app.opener().open_url(url, None).map_err(|e| e.to_string())
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

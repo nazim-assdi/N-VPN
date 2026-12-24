@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 use std::{io::Write, process::{Command, Stdio}};
 use tauri::{AppHandle, Manager};
+use tauri_plugin_opener::OpenerExt;
 
 #[cfg(target_os = "windows")]
 fn invoke_bridge_blocking(app: AppHandle, operation: &'static str, payload: Value) -> Result<Value, String> {
@@ -52,9 +53,21 @@ async fn remove_server(app: AppHandle, tag: String) -> Result<Value, String> {
     if tag.trim().is_empty() { return Err("Server tag is required.".into()); }
     bridge(app, "remove", json!({"tags":[tag.trim()]})).await
 }
+#[tauri::command]
+async fn open_provider(app: AppHandle, provider: String) -> Result<(), String> {
+    let url = match provider.as_str() {
+        "proton" => "https://protonvpn.com/free-vpn",
+        "windscribe" => "https://windscribe.com/features/use-for-free",
+        "privado" => "https://www.privadovpn.com/freevpn/",
+        "hideme" => "https://hide.me/en/free-vpn",
+        _ => return Err("Unknown VPN provider.".into()),
+    };
+    app.opener().open_url(url, None).map_err(|e| e.to_string())
+}
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![vpn_status,list_servers,connect_vpn,disconnect_vpn,add_servers,remove_server])
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![vpn_status,list_servers,connect_vpn,disconnect_vpn,add_servers,remove_server,open_provider])
         .run(tauri::generate_context!()).expect("error while running N-VPN Lite");
 }

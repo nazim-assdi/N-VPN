@@ -759,14 +759,14 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
             vpn_tab = home / "vpn_tab.dart"
             vpn_tab.parent.mkdir(parents=True)
             vpn_tab.write_text(
-                "import 'package:lantern/features/vpn/provider/server_location_notifier.dart';\\n"
-                "import '../../core/common/common.dart';\\n"
-                "class VpnTab extends ConsumerWidget {}\\n"
-                "class _SettingCard extends ConsumerWidget {}\\n",
+                "import 'package:lantern/features/vpn/provider/server_location_notifier.dart';\n"
+                "import '../../core/common/common.dart';\n"
+                "class VpnTab extends ConsumerWidget {}\n"
+                "class _SettingCard extends ConsumerWidget {}\n",
                 encoding="utf-8",
             )
             (home / "home.dart").write_text(
-                "class Home {}\\n        actions: const <Widget>[],\\n",
+                "class Home {}\n        actions: const <Widget>[],\n",
                 encoding="utf-8",
             )
 

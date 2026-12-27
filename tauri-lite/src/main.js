@@ -17,13 +17,13 @@ function renderStatus() {
  $("#connect-label").textContent=online?"Disconnect":busy()?"Connecting":"Connect";
  $("#connection-title").textContent=online?"Your tunnel is active":busy()?"Establishing connection":known?"You are not connected":"Engine connection unavailable";
  $("#connection-description").textContent=online?"Radiance reports an active VPN tunnel.":known?"Connect to a server to start your private route.":"No live tunnel status has been received.";
- $("#active-server").textContent=state.vpn.server||"Smart Location"; $("#active-location").textContent=state.vpn.location||"—"; $("#active-latency").textContent=state.vpn.latency_ms?state.vpn.latency_ms+" ms":"—";
+ $("#active-server").textContent=state.vpn.server||"Smart Location"; $("#active-location").textContent=state.vpn.location||"—"; $("#active-latency").textContent=state.vpn.latency_ms?state.vpn.latency_ms+" ms":"—"; $("#active-location-label").textContent=state.vpn.location||"Smart Location";
  $("#service-status").textContent=online?"Connected":known?"Ready":"Not detected"; $("#engine-label").textContent=known?"Engine available":"Engine offline"; $("#engine-dot").classList.toggle("ready",known);
  $("#engine-note").textContent=online?"Tunnel active and managed by Radiance":known?"Local Windows service responded":"Start or repair the N-VPN service";
  $("#smart-connect").disabled=!state.bridge||!known||busy(); $("#connection-error").hidden=!state.vpn.error; $("#connection-error").textContent=state.vpn.error||""; $("#server-count").textContent=state.servers.length;
 }
 function renderServers() {
- $("#server-total").textContent=state.servers.length+" servers"; $("#empty-servers").hidden=state.servers.length>0;
+ $("#server-total").textContent=state.servers.length+" servers"; $("#server-total-home").textContent=state.servers.length; $("#empty-servers").hidden=state.servers.length>0;
  $("#server-list").innerHTML=state.servers.map(s=>'<article class="server-card"><div class="server-avatar">'+esc((s.city||s.tag||"N")[0].toUpperCase())+'</div><div class="server-info"><b>'+esc(s.tag)+'</b><small>'+esc(locationOf(s))+'</small></div><div class="server-type">'+esc(s.type||"Proxy")+'</div><button data-connect="'+esc(s.tag)+'">Connect</button>'+(s.is_private?'<button class="remove" data-remove="'+esc(s.tag)+'">×</button>':"")+'</article>').join("");
  $("#server-preview").innerHTML=state.servers.slice(0,3).map(s=>'<button class="preview-server" data-connect="'+esc(s.tag)+'"><b>◎</b><span>'+esc(s.tag)+'<small>'+esc(locationOf(s))+'</small></span>↗</button>').join("")||'<div class="preview-empty">Import a server profile to see available routes.</div>';
  $$("[data-connect]").forEach(b=>b.addEventListener("click",()=>connect(b.dataset.connect)));

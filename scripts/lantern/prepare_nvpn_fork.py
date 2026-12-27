@@ -746,557 +746,259 @@ def patch_nvpn_lite_ui(lantern: Path) -> None:
 
 
 def patch_nvpn_dashboard_ui(lantern: Path) -> None:
-    """Replace the legacy Lantern VPN tab with the N-VPN connection dashboard."""
+    """Replace the legacy, card-heavy dashboard with a small N-VPN home screen."""
     vpn_tab = lantern / "lib" / "features" / "home" / "vpn_tab.dart"
-    contents = vpn_tab.read_text(encoding="utf-8")
-    for marker in (
-        "import 'package:lantern/features/vpn/provider/server_location_notifier.dart';",
-        "import '../../core/common/common.dart';",
-    ):
-        if marker not in contents:
-            raise PrepareError(f"Cannot add N-VPN dashboard imports: {vpn_tab}")
+    dashboard = r'''import 'package:material_ui/material_ui.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:lantern/core/models/lantern_status.dart';
+import 'package:lantern/features/vpn/provider/available_servers_notifier.dart';
+import 'package:lantern/features/vpn/provider/server_location_notifier.dart';
+import 'package:lantern/features/vpn/provider/vpn_notifier.dart';
+import 'package:lantern/features/vpn/vpn_switch.dart';
 
-    imports = [
-        "import 'package:lantern/core/models/lantern_status.dart';",
-        "import 'package:lantern/features/vpn/provider/available_servers_notifier.dart';",
-        "import 'package:lantern/features/vpn/provider/vpn_notifier.dart';",
-    ]
-    for item in imports:
-        if item not in contents:
-            contents = contents.replace(
-                "import 'package:lantern/features/vpn/provider/server_location_notifier.dart';",
-                "import 'package:lantern/features/vpn/provider/server_location_notifier.dart';\n" + item,
-                1,
-            )
+import '../../core/common/common.dart';
 
-    dashboard = """class VpnTab extends ConsumerWidget {
+/// A lightweight single-screen home for N-VPN.
+/// The native VPN service, location store and profile importer remain unchanged.
+class VpnTab extends ConsumerWidget {
   const VpnTab({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
     final vpnStatus = ref.watch(vpnProvider);
-    final serverLocation = ref.watch(serverLocationProvider);
-    final availableState = ref.watch(availableServersProvider);
-    final servers = availableState.value?.userServers ?? const [];
-    final isConnected = vpnStatus == VPNStatus.connected;
-    final isConnecting = vpnStatus == VPNStatus.connecting ||
+    final location = ref.watch(serverLocationProvider);
+    final servers = ref.watch(availableServersProvider).value?.userServers ?? const [];
+    final connected = vpnStatus == VPNStatus.connected;
+    final busy = vpnStatus == VPNStatus.connecting ||
         vpnStatus == VPNStatus.disconnecting;
-    final locationType = serverLocation.serverType.toServerLocationType;
-    final isSmartLocation = locationType == ServerLocationType.auto;
-    final currentLocation = isSmartLocation
-        ? ((serverLocation.autoLocation?.displayName.isNotEmpty ?? false)
-            ? serverLocation.autoLocation!.displayName
-            : 'Fastest available')
-        : [
-            serverLocation.city,
-            serverLocation.country,
-          ].where((part) => part.trim().isNotEmpty).join(', ');
-    final locationLabel = currentLocation.isEmpty
-        ? (serverLocation.serverName.isEmpty
-            ? 'Location details unavailable'
-            : serverLocation.serverName)
-        : currentLocation;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final canvas = isDark ? const Color(0xFF101C26) : const Color(0xFFF2F6F8);
-    final surface = isDark ? const Color(0xFF1B2B36) : Colors.white;
-    final primaryText = isDark ? const Color(0xFFEAF4F6) : const Color(0xFF142B38);
-    final secondaryText = isDark ? const Color(0xFF9FB2BD) : const Color(0xFF647984);
-    final statusText = isConnected
-        ? 'Protected'
-        : vpnStatus == VPNStatus.error
-            ? 'Connection error'
-            : vpnStatus == VPNStatus.missingPermission
-                ? 'VPN permission required'
-                : isConnecting
-                    ? 'Connecting'
-                    : 'Not connected';
 
-    return ColoredBox(
-      color: canvas,
-      child: SafeArea(
-        top: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final wide = constraints.maxWidth >= 760;
-            return SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(wide ? 30 : 18, 22, wide ? 30 : 18, 30),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 960),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF0B5361),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: const Icon(
-                              Icons.shield_rounded,
-                              color: Colors.white,
-                              size: 25,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'N-VPN',
-                                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                    color: primaryText,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.5,
-                                  ),
-                                ),
-                                Text(
-                                  'PRIVATE NETWORK',
-                                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: secondaryText,
-                                    letterSpacing: 1.8,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: isConnected
-                                  ? const Color(0xFF153F39)
-                                  : (isDark ? const Color(0xFF293B47) : const Color(0xFFE5ECEF)),
-                              borderRadius: BorderRadius.circular(30),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 7,
-                                  height: 7,
-                                  decoration: BoxDecoration(
-                                    color: isConnected
-                                        ? const Color(0xFF42D6A0)
-                                        : const Color(0xFF98AAB4),
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  statusText,
-                                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                    color: isConnected
-                                        ? const Color(0xFF72E1B5)
-                                        : primaryText,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+    final statusText = switch (vpnStatus) {
+      VPNStatus.connected => 'Connected',
+      VPNStatus.connecting => 'Connecting',
+      VPNStatus.disconnecting => 'Disconnecting',
+      VPNStatus.error => 'Connection error',
+      VPNStatus.missingPermission => 'Permission required',
+      VPNStatus.disconnected => 'Disconnected',
+    };
+
+    final isSmart = location.serverType.toServerLocationType == ServerLocationType.auto;
+    final locationName = isSmart
+        ? ((location.autoLocation?.displayName.isNotEmpty ?? false)
+            ? location.autoLocation!.displayName
+            : 'Smart Location')
+        : (location.displayName.trim().isNotEmpty
+            ? location.displayName
+            : location.serverName);
+
+    return SafeArea(
+      top: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth > 650;
+          return SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: wide ? 28 : 18,
+              vertical: 24,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'N-VPN',
+                      textAlign: TextAlign.center,
+                      style: textTheme.headlineSmall?.copyWith(
+                        color: colors.onSurface,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
                       ),
-                      const SizedBox(height: 24),
-                      Container(
-                        width: double.infinity,
-                        padding: EdgeInsets.all(wide ? 30 : 22),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF09283D), Color(0xFF0B5361), Color(0xFF087D82)],
-                          ),
-                          borderRadius: BorderRadius.circular(28),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF063C4A).withValues(alpha: isDark ? 0.18 : 0.20),
-                              blurRadius: 28,
-                              offset: const Offset(0, 12),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Simple, private connection',
+                      textAlign: TextAlign.center,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 26),
+                    Material(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(24),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(22, 28, 22, 24),
+                        child: Column(
+                          children: [
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              width: 116,
+                              height: 116,
+                              decoration: BoxDecoration(
+                                color: connected
+                                    ? colors.tertiaryContainer
+                                    : colors.surfaceContainerHighest,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                connected
+                                    ? Icons.shield_rounded
+                                    : Icons.power_settings_new_rounded,
+                                size: 50,
+                                color: connected
+                                    ? colors.onTertiaryContainer
+                                    : colors.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              statusText,
+                              style: textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: connected ? colors.tertiary : colors.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              connected
+                                  ? 'Your VPN tunnel is active.'
+                                  : 'Connect to your selected VPN location.',
+                              textAlign: TextAlign.center,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 22),
+                            SizedBox(
+                              width: double.infinity,
+                              height: 52,
+                              child: FilledButton.icon(
+                                onPressed: busy
+                                    ? null
+                                    : () => const VPNSwitch().onVPNStateChange(ref, context),
+                                icon: busy
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      )
+                                    : Icon(
+                                        connected
+                                            ? Icons.power_settings_new_rounded
+                                            : Icons.lock_open_rounded,
+                                      ),
+                                label: Text(
+                                  busy
+                                      ? 'Please wait'
+                                      : connected
+                                          ? 'Disconnect'
+                                          : 'Connect',
+                                ),
+                              ),
                             ),
                           ],
                         ),
-                        child: Stack(
-                          children: [
-                            Positioned(
-                              right: -18,
-                              top: -28,
-                              child: Icon(
-                                Icons.public_rounded,
-                                size: wide ? 190 : 145,
-                                color: Colors.white.withValues(alpha: 0.055),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Material(
+                      color: colors.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => appRouter.push(const ServerSelection()),
+                        child: Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 22,
+                                backgroundColor: colors.secondaryContainer,
+                                child: Icon(
+                                  Icons.public_rounded,
+                                  color: colors.onSecondaryContainer,
+                                ),
                               ),
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(Icons.lock_outline_rounded, color: Color(0xFF9EE8D9), size: 17),
-                                    const SizedBox(width: 8),
                                     Text(
-                                      'SECURE CONNECTION',
-                                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                        color: const Color(0xFFB7E4E0),
-                                        letterSpacing: 1.6,
-                                        fontWeight: FontWeight.w800,
+                                      'VPN location',
+                                      style: textTheme.labelMedium?.copyWith(
+                                        color: colors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      locationName.isEmpty ? 'Select a location' : locationName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      isSmart ? 'Automatic selection' : 'Saved server profile',
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: colors.onSurfaceVariant,
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 18),
-                                Text(
-                                  isConnected
-                                      ? 'You are protected'
-                                      : isConnecting
-                                          ? 'Preparing your tunnel'
-                                          : 'Your network, your control',
-                                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: -0.6,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  isConnected
-                                      ? 'N-VPN reports an active encrypted tunnel.'
-                                      : 'Connect to an available N-VPN location.',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: const Color(0xFFD0E4E8),
-                                  ),
-                                ),
-                                const SizedBox(height: 26),
-                                Center(
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(maxWidth: 240),
-                                    child: const VPNSwitch(),
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                Center(
-                                  child: Text(
-                                    isConnected ? 'Tap to disconnect' : 'Tap to connect',
-                                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                      color: const Color(0xFFD0E4E8),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                              ),
+                              Icon(Icons.chevron_right_rounded, color: colors.onSurfaceVariant),
+                            ],
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Current location',
-                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                color: primaryText,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          TextButton.icon(
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      servers.length.toString() + ' saved location profiles',
+                      textAlign: TextAlign.center,
+                      style: textTheme.labelMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
                             onPressed: () => appRouter.push(const ServerSelection()),
-                            icon: const Icon(Icons.tune_rounded, size: 18),
-                            label: const Text('Change'),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Material(
-                        color: surface,
-                        borderRadius: BorderRadius.circular(20),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(20),
-                          onTap: () => appRouter.push(const ServerSelection()),
-                          child: Padding(
-                            padding: const EdgeInsets.all(18),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 52,
-                                  height: 52,
-                                  decoration: BoxDecoration(
-                                    color: isDark ? const Color(0xFF263F4A) : const Color(0xFFE4F2F3),
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: Icon(
-                                    isSmartLocation ? Icons.auto_awesome_rounded : Icons.location_on_rounded,
-                                    color: const Color(0xFF0B7480),
-                                    size: 27,
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        isSmartLocation ? 'Smart Location' : 'Selected server',
-                                        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                          color: secondaryText,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        locationLabel,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                          color: primaryText,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        isSmartLocation
-                                            ? 'Chooses the fastest available profile'
-                                            : (serverLocation.protocol.isEmpty ? serverLocation.serverName : serverLocation.protocol),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: secondaryText),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Icon(Icons.chevron_right_rounded, color: secondaryText, size: 26),
-                              ],
-                            ),
+                            icon: const Icon(Icons.public_rounded),
+                            label: const Text('Locations'),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 24),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Your locations',
-                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                color: primaryText,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            servers.length.toString() + ' available',
-                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                              color: secondaryText,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      if (servers.isEmpty)
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            color: surface,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: isDark ? const Color(0xFF344B58) : const Color(0xFFE0E9EC),
-                            ),
-                          ),
-                          child: Column(
-                            children: [
-                              const Icon(Icons.add_location_alt_outlined, size: 34, color: Color(0xFF0B7480)),
-                              const SizedBox(height: 10),
-                              Text(
-                                'No server profiles added yet',
-                                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                  color: primaryText,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                'Add a server profile or invitation to create a real location in this list.',
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: secondaryText),
-                              ),
-                            ],
-                          ),
-                        )
-                      else
-                        Material(
-                          color: surface,
-                          borderRadius: BorderRadius.circular(20),
-                          child: Column(
-                            children: [
-                              for (final (index, server) in servers.take(3).indexed) ...[
-                                if (index > 0)
-                                  Divider(
-                                    height: 1,
-                                    indent: 70,
-                                    color: isDark ? const Color(0xFF344B58) : const Color(0xFFE6ECEF),
-                                  ),
-                                InkWell(
-                                  onTap: () => appRouter.push(const ServerSelection()),
-                                  borderRadius: BorderRadius.circular(18),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 40,
-                                          height: 40,
-                                          decoration: BoxDecoration(
-                                            color: isDark ? const Color(0xFF263F4A) : const Color(0xFFE4F2F3),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: const Icon(Icons.dns_rounded, color: Color(0xFF0B7480), size: 20),
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                server.tag,
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                  color: primaryText,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                              Text(
-                                                [
-                                                  server.location.city,
-                                                  server.location.country,
-                                                ].where((part) => part.isNotEmpty).join(', ').isEmpty
-                                                    ? 'Location metadata not supplied'
-                                                    : [
-                                                        server.location.city,
-                                                        server.location.country,
-                                                      ].where((part) => part.isNotEmpty).join(', '),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: secondaryText),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        Text(
-                                          server.type.toUpperCase(),
-                                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                            color: secondaryText,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            onPressed: () => appRouter.push(const JoinPrivateServer()),
+                            icon: const Icon(Icons.add_rounded),
+                            label: const Text('Import profile'),
                           ),
                         ),
-                      const SizedBox(height: 14),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: () => appRouter.push(JoinPrivateServer()),
-                          icon: const Icon(Icons.add_rounded),
-                          label: const Text('Add / import server profiles'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF0B7480),
-                            padding: const EdgeInsets.symmetric(vertical: 15),
-                            side: const BorderSide(color: Color(0xFF72B7BD)),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Container(
-                        padding: const EdgeInsets.all(15),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF1B2B36) : const Color(0xFFE8F0F3),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(Icons.info_outline_rounded, color: secondaryText, size: 19),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Smart Location ranks profiles that are actually available. Add more server profiles to show more countries; device location cannot create VPN endpoints.',
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: secondaryText,
-                                  height: 1.4,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }
 }
-
-"""
-    contents = _replace_between(
-        contents,
-        "class VpnTab extends ConsumerWidget {",
-        "class _SettingCard extends ConsumerWidget {",
-        dashboard,
-        vpn_tab,
-        "N-VPN branded connection dashboard",
-    )
-    vpn_tab.write_text(contents, encoding="utf-8")
-
-    # The existing root AppBar already uses the N-VPN SVG wordmark after
-    # patch_nvpn_brand_assets; keep only the VPN surface and remove the
-    # old account/Pro call-to-action from this private-server client.
-    home = lantern / "lib" / "features" / "home" / "home.dart"
-    home_text = home.read_text(encoding="utf-8")
-    old_actions = """        actions: [
-          if (isUserPro)
-            AppIconButton(
-              path: AppImagePaths.accountCircle,
-              onPressed: () async {
-                final localUser = ref.read(homeProvider).value;
-                final userSignedIn = ref.read(appSettingProvider).userLoggedIn;
-                await openAccountOrProAccountSetup(
-                  context: context,
-                  user: localUser,
-                  userLoggedIn: userLoggedIn,
-                );
-              },
-            )
-          // A Pro user signs in through account setup, from the account icon.
-          else if (!userLoggedIn)
-            AppTextButton(
-              label: 'sign_in'.i18n,
-              onPressed: () => appRouter.push(const SignInEmail()),
-            ),
-        ],"""
-    if old_actions in home_text:
-        home_text = home_text.replace(old_actions, "        actions: const <Widget>[],", 1)
-    elif "actions: const <Widget>[]" not in home_text:
-        raise PrepareError(f"Cannot remove legacy account action from {home}")
-    home.write_text(home_text, encoding="utf-8")
-
-
+'''
+    vpn_tab.write_text(dashboard, encoding="utf-8")
 
 def patch_nvpn_free_provider_plans(lantern: Path) -> None:
     """Add free-provider shortcuts and import standard WireGuard .conf profiles."""

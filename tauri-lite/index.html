@@ -1,26 +1,144 @@
 <!doctype html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0d1720"><title>N-VPN Lite</title></head>
-<body><div id="app">
-<aside class="sidebar"><div class="brand"><img src="/nvpn.svg" alt="N-VPN"><div><strong>N-VPN</strong><small>TAURI LITE</small></div></div><div class="nav-caption">WORKSPACE</div>
-<nav><button class="nav-item active" data-view="home">⌂ <span>Overview</span></button><button class="nav-item" data-view="servers">◎ <span>Servers</span><b id="server-count">0</b></button><button class="nav-item" data-view="providers">◇ <span>Free VPN</span></button><button class="nav-item" data-view="settings">⚙ <span>Settings</span></button></nav>
-<div class="sidebar-bottom"><div class="engine-card"><i id="engine-dot"></i><div><strong id="engine-label">Engine offline</strong><small>Radiance tunnel</small></div></div><small class="sidebar-footer">N TECH • PRIVATE NETWORK</small></div></aside>
-<main class="main-shell"><header class="topbar"><div class="mobile-brand"><img src="/nvpn.svg" alt=""> N-VPN</div><div class="breadcrumb">Workspace / <strong id="page-label">Overview</strong></div><div class="top-actions"><span>● LOCAL ENGINE</span><button id="theme-toggle" class="icon-button" aria-label="Toggle theme">◐</button></div></header>
-<section id="view-home" class="view-panel active"><div class="page-heading"><div><div class="eyebrow">N TECH CONNECTION MANAGER</div><h1>Your network,<br><span>under control.</span></h1><p>A focused, lightweight space for your private connections.</p></div><label class="version-chip">● LITE DESKTOP</label></div>
-<div class="dashboard"><article class="connection-card"><div class="card-top"><div><small>SECURE TUNNEL</small><h2>Connection</h2></div><label class="status-pill" id="status-pill">Checking</label></div><div class="connection-center"><div class="orbit one"></div><div class="orbit two"></div><div class="orbit three"></div><button id="connect-toggle" disabled><b>⏻</b><span id="connect-label">Checking</span></button></div><div class="connection-copy"><h3 id="connection-title">Checking engine status</h3><p id="connection-description">Live tunnel state from the Radiance engine.</p></div><div class="meta"><div><small>SERVER</small><strong id="active-server">—</strong></div><div><small>LOCATION</small><strong id="active-location">—</strong></div><div><small>LATENCY</small><strong id="active-latency">—</strong></div></div><div id="connection-error" class="error" hidden></div></article>
-<div class="right-stack"><article class="surface-card"><small>QUICK CONNECT</small><div class="smart"><div><h3>Smart Location</h3><p>Let Radiance choose an available route.</p></div><b>✦</b></div><button id="smart-connect" class="secondary-action" disabled>Connect automatically <span>↗</span></button></article>
-<article class="surface-card engine-summary"><small>ENGINE STATUS</small><div><span>VPN service</span><strong id="service-status">Checking</strong></div><div><span>Network core</span><strong>Go / Radiance</strong></div><div><span>Desktop shell</span><strong>Tauri + Rust</strong></div><p id="engine-note">Waiting for local service</p></article></div></div>
-<div class="section-row"><div><small>YOUR CONNECTIONS</small><h2>Available servers</h2></div><button class="text-action" data-open-view="servers">View all →</button></div><div id="server-preview" class="server-preview"></div></section>
-<section id="view-servers" class="view-panel"><div class="page-heading"><div><div class="eyebrow">NETWORK ROUTES</div><h1>Server <span>library.</span></h1><p>Manage the profiles available to your N-VPN engine.</p></div><button id="open-import" class="primary-action">＋ Add server</button></div><div class="server-toolbar"><strong id="server-total">0 servers</strong><button id="refresh-servers" class="icon-button">↻</button></div><div id="server-list" class="server-list"></div><div id="empty-servers" class="empty-state"><b>◎</b><h3>No servers added yet</h3><p>Import a supported server link to add your first route.</p><button id="empty-import" class="secondary-action">Add a server ＋</button></div></section>
-<section id="view-providers" class="view-panel"><div class="page-heading"><div><div class="eyebrow">NO-COST OPTIONS</div><h1>Free VPN <span>providers.</span></h1><p>Use a provider's free plan. Only profiles you import appear as N-VPN routes.</p></div></div><div class="provider-grid">
-<article class="surface-card provider-card"><div class="provider-head"><b>PV</b><span class="provider-badge importable">WireGuard import</span></div><h2>Proton VPN Free</h2><p>No data cap • free server pool in 10 countries • one device at a time.</p><small>Generate a WireGuard .conf in your Proton account, then import it into N-VPN.</small><button data-provider="proton" class="secondary-action">Open free plan ↗</button></article>
-<article class="surface-card provider-card"><div class="provider-head"><b>W</b><span class="provider-badge">Own app</span></div><h2>Windscribe Free</h2><p>10 GB/month with a confirmed email (2 GB without) • free locations.</p><small>Free plan custom configuration export is not available; use Windscribe's own app.</small><button data-provider="windscribe" class="secondary-action">Open free plan ↗</button></article>
-<article class="surface-card provider-card"><div class="provider-head"><b>P</b><span class="provider-badge">Own app</span></div><h2>PrivadoVPN Free</h2><p>10 GB full-speed data every 30 days.</p><small>Manual configuration export is Premium-only; use PrivadoVPN's own app.</small><button data-provider="privado" class="secondary-action">Open free plan ↗</button></article>
-<article class="surface-card provider-card"><div class="provider-head"><b>h</b><span class="provider-badge">Own app</span></div><h2>hide.me Free</h2><p>Unlimited data • one device at a time • free locations.</p><small>Static WireGuard configuration is Premium-only; use hide.me's own app.</small><button data-provider="hideme" class="secondary-action">Open free plan ↗</button></article>
-</div><p class="settings-note">N-VPN does not bypass subscriptions or combine another VPN app's tunnel. Windscribe, PrivadoVPN and hide.me connect separately in their own apps.</p></section>
-<section id="view-settings" class="view-panel"><div class="page-heading"><div><div class="eyebrow">PREFERENCES</div><h1>App <span>settings.</span></h1><p>A small set of controls for the desktop client.</p></div></div><div class="settings-grid">
-<article class="surface-card setting"><div><h3>Appearance</h3><p>Choose the display theme for this device.</p></div><button data-theme-choice="dark">Dark</button><button data-theme-choice="light">Light</button></article>
-<article class="surface-card setting"><div><h3>Network engine</h3><p>Existing Go / Radiance engine running as a Windows service.</p></div><b>REUSED</b></article>
-<article class="surface-card setting"><div><h3>Application shell</h3><p>Tauri 2, Rust commands and a small Vite interface. No Electron runtime.</p></div><b>TAURI 2</b></article></div><p class="settings-note">Android is not included. Its Kotlin VpnService integration must be completed before an APK is published.</p></section>
-<footer class="footer"><span>© N TECH</span><span>N-VPN LITE • BUILT FOR FOCUS</span></footer></main></div>
-<dialog id="import-dialog"><form id="import-form" method="dialog"><div class="dialog-head"><div><small>SERVER LIBRARY</small><h2>Add server links</h2></div><button type="button" id="close-dialog">×</button></div><p>Paste supported tunnel links (one per line), or paste the complete contents of one WireGuard .conf file.</p><label class="import-name-label" for="server-profile-name">Profile name</label><input id="server-profile-name" type="text" placeholder="e.g. Proton Netherlands"><textarea id="server-urls" rows="7" placeholder="ss://…&#10;vless://…&#10;&#10;Or paste a WireGuard .conf file beginning with [Interface]"></textarea><small class="import-warning">WireGuard DNS entries are not applied by this build. Check DNS routing before sensitive use.</small><div class="dialog-foot"><span id="import-feedback"></span><button id="import-submit" class="primary-action" type="submit">Import profiles ↗</button></div></form></dialog>
-<div id="toast" role="status" class="toast"></div><script type="module" src="/src/main.js"></script></body></html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#e9efed">
+  <title>N-VPN Lite</title>
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="N-VPN home" data-open-view="home">
+      <img src="/nvpn.svg" alt="">
+      <span><strong>N-VPN</strong><small>PRIVATE NETWORK</small></span>
+    </a>
+    <nav class="nav" aria-label="Main navigation">
+      <button class="nav-item active" data-view="home">Overview</button>
+      <button class="nav-item" data-view="servers">Locations <b id="server-count">0</b></button>
+      <button class="nav-item" data-view="providers">Free VPN</button>
+      <button class="nav-item" data-view="settings">Settings</button>
+    </nav>
+    <div class="top-actions">
+      <span class="engine-indicator"><i id="engine-dot"></i><span id="engine-label">Engine offline</span></span>
+      <button id="theme-toggle" class="icon-button" aria-label="Toggle theme" title="Toggle theme">◐</button>
+    </div>
+  </header>
+
+  <main class="main-shell">
+    <div class="page-caption">N-VPN <span>/</span> <strong id="page-label">Home</strong></div>
+
+    <section id="view-home" class="view-panel active">
+      <div class="home-grid">
+        <article class="connect-card">
+          <div class="section-kicker">PRIVATE CONNECTION</div>
+          <div class="status-row">
+            <h1>Connection</h1>
+            <span id="status-pill" class="status-pill">Checking</span>
+          </div>
+          <button id="connect-toggle" class="connect-button" disabled>
+            <span class="power-symbol">⏻</span>
+            <span id="connect-label">Checking</span>
+          </button>
+          <div class="connection-copy">
+            <h2 id="connection-title">Checking engine status</h2>
+            <p id="connection-description">Waiting for the local VPN engine.</p>
+          </div>
+          <div class="connection-meta">
+            <div><small>SERVER</small><strong id="active-server">—</strong></div>
+            <div><small>LOCATION</small><strong id="active-location">—</strong></div>
+            <div><small>LATENCY</small><strong id="active-latency">—</strong></div>
+          </div>
+          <div id="connection-error" class="error" hidden></div>
+        </article>
+
+        <div class="side-stack">
+          <article class="simple-card">
+            <div class="section-kicker">CURRENT LOCATION</div>
+            <div class="location-row">
+              <div class="location-icon">◎</div>
+              <div class="location-copy">
+                <h2 id="active-location-label">Smart Location</h2>
+                <p>Choose one of your saved VPN profiles.</p>
+              </div>
+            </div>
+            <button class="action-button secondary" data-open-view="servers">Choose location <span>→</span></button>
+          </article>
+
+          <article class="simple-card quick-card">
+            <div class="section-kicker">QUICK ACTIONS</div>
+            <button id="smart-connect" class="action-button primary" disabled>Connect to Smart Location</button>
+            <button id="home-import" class="action-button secondary" data-open-view="servers">Import a VPN profile</button>
+            <p class="profile-count"><strong id="server-total-home">0</strong> saved profiles</p>
+          </article>
+        </div>
+      </div>
+      <section class="recent-section">
+        <div class="section-heading">
+          <div><div class="section-kicker">SAVED PROFILES</div><h2>Your locations</h2></div>
+          <button class="text-button" data-open-view="servers">View all →</button>
+        </div>
+        <div id="server-preview" class="server-preview"></div>
+      </section>
+    </section>
+
+    <section id="view-servers" class="view-panel">
+      <div class="page-heading">
+        <div><div class="section-kicker">YOUR VPN PROFILES</div><h1>Locations</h1><p>Only real profiles imported into N-VPN appear here.</p></div>
+        <button id="open-import" class="action-button primary">＋ Import profile</button>
+      </div>
+      <div class="server-toolbar"><strong id="server-total">0 servers</strong><button id="refresh-servers" class="icon-button" aria-label="Refresh servers">↻</button></div>
+      <div id="server-list" class="server-list"></div>
+      <div id="empty-servers" class="empty-state">
+        <div class="empty-icon">◎</div><h2>No profiles yet</h2>
+        <p>Import a compatible VPN link or WireGuard configuration to add a location.</p>
+        <button id="empty-import" class="action-button primary">＋ Import first profile</button>
+      </div>
+    </section>
+
+    <section id="view-providers" class="view-panel">
+      <div class="page-heading">
+        <div><div class="section-kicker">FREE PLAN DIRECTORY</div><h1>VPN providers</h1><p>Review a provider's current free plan. Only supported profiles imported into N-VPN become selectable routes.</p></div>
+      </div>
+      <div class="provider-grid">
+        <article class="simple-card provider-card"><div class="provider-mark">P</div><h2>Proton VPN Free</h2><p>Import a WireGuard configuration from your Proton account.</p><button data-provider="proton" class="action-button secondary">Open provider ↗</button></article>
+        <article class="simple-card provider-card"><div class="provider-mark">W</div><h2>Windscribe Free</h2><p>Check the provider's current data allowance and configuration options.</p><button data-provider="windscribe" class="action-button secondary">Open provider ↗</button></article>
+        <article class="simple-card provider-card"><div class="provider-mark">P</div><h2>PrivadoVPN Free</h2><p>Review free-plan limits and supported connection methods.</p><button data-provider="privado" class="action-button secondary">Open provider ↗</button></article>
+        <article class="simple-card provider-card"><div class="provider-mark">h</div><h2>hide.me Free</h2><p>Review free locations and whether manual configuration is included.</p><button data-provider="hideme" class="action-button secondary">Open provider ↗</button></article>
+      </div>
+      <p class="settings-note">N-VPN does not create provider accounts, bypass paid-plan restrictions or invent server locations.</p>
+    </section>
+
+    <section id="view-settings" class="view-panel">
+      <div class="page-heading"><div><div class="section-kicker">PREFERENCES</div><h1>Settings</h1><p>Basic controls for the lightweight desktop client.</p></div></div>
+      <article class="simple-card setting-row">
+        <div><h2>Appearance</h2><p>Choose a comfortable display theme.</p></div>
+        <div class="theme-options"><button data-theme-choice="light">Light</button><button data-theme-choice="dark">Dark</button></div>
+      </article>
+      <article class="simple-card setting-row engine-details">
+        <div><h2>VPN engine</h2><p>Existing native Go / Radiance service.</p></div>
+        <strong id="service-status">Checking</strong>
+      </article>
+      <p class="settings-note">Connection state and server changes are handled by the local N-VPN engine.</p>
+    </section>
+
+    <footer class="footer"><span>N TECH</span><span>N-VPN LITE</span></footer>
+  </main>
+</div>
+
+<dialog id="import-dialog">
+  <form id="import-form" method="dialog">
+    <div class="dialog-head"><div><div class="section-kicker">SERVER LIBRARY</div><h2>Import profile</h2></div><button type="button" id="close-dialog" class="icon-button">×</button></div>
+    <p>Paste a supported tunnel link, one per line, or a complete WireGuard .conf file.</p>
+    <label for="server-profile-name">Profile name</label>
+    <input id="server-profile-name" type="text" placeholder="e.g. Proton Netherlands">
+    <label for="server-urls">Configuration</label>
+    <textarea id="server-urls" rows="8" placeholder="vless://…&#10;ss://…&#10;&#10;Or paste a WireGuard .conf file"></textarea>
+    <small class="import-warning">This build currently does not apply the DNS= entry in WireGuard files. Check DNS routing before sensitive use.</small>
+    <div class="dialog-foot"><span id="import-feedback"></span><button id="import-submit" class="action-button primary" type="submit">Import profiles</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" class="toast"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

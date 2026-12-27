@@ -979,7 +979,7 @@ class VpnTab extends ConsumerWidget {
                         const SizedBox(width: 12),
                         Expanded(
                           child: FilledButton.tonalIcon(
-                            onPressed: () => appRouter.push(const JoinPrivateServer()),
+                            onPressed: () => appRouter.push(JoinPrivateServer()),
                             icon: const Icon(Icons.add_rounded),
                             label: const Text('Import profile'),
                           ),

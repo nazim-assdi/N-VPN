@@ -766,26 +766,29 @@ SetupMutex=Global\LanternSetup-{{APP_ID}}
                 "class _SettingCard extends ConsumerWidget {}\n",
                 encoding="utf-8",
             )
-            (home / "home.dart").write_text(
-                "class Home {}\n        actions: const <Widget>[],\n",
-                encoding="utf-8",
-            )
 
             patch_nvpn_dashboard_ui(root)
 
             dashboard = vpn_tab.read_text(encoding="utf-8")
             self.assertIn("N-VPN", dashboard)
-            self.assertIn("SECURE CONNECTION", dashboard)
-            self.assertIn("VPNSwitch()", dashboard)
-            self.assertIn("availableServersProvider", dashboard)
-            self.assertIn("Your locations", dashboard)
-            self.assertIn("Add / import server profiles", dashboard)
-            self.assertIn("JoinPrivateServer()", dashboard)
+            self.assertIn("Connected", dashboard)
             self.assertIn("VPNStatus.connected", dashboard)
+            self.assertIn("VPNSwitch().onVPNStateChange", dashboard)
+            self.assertIn("Connect", dashboard)
+            self.assertIn("Disconnect", dashboard)
+            self.assertIn("ServerSelection()", dashboard)
+            self.assertIn("JoinPrivateServer()", dashboard)
+            self.assertIn("availableServersProvider", dashboard)
+            self.assertIn("saved location profiles", dashboard)
             self.assertNotIn("ProBanner", dashboard)
-            self.assertIn("server_location_notifier.dart", dashboard)
-            self.assertIn("available_servers_notifier.dart", dashboard)
+            self.assertNotIn("ActionMode", dashboard)
+            self.assertNotIn("Your locations", dashboard)
+            self.assertNotIn("Personal Proxies", dashboard)
 
+            # Running the overlay twice writes the same compact screen.
+            first = dashboard
+            patch_nvpn_dashboard_ui(root)
+            self.assertEqual(first, vpn_tab.read_text(encoding="utf-8"))
     def test_nvpn_private_server_ui_and_theme_are_applied(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
